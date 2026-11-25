@@ -174,12 +174,50 @@ fun HomeScreen(viewModel: FinanceViewModel, navController: NavController) {
     var showGlobalSearchDialog by remember { mutableStateOf(false) }
     var showAppQuickGuideDialog by remember { mutableStateOf(false) }
     var showBugReportDialog by remember { mutableStateOf(false) }
+    var activeUpdateInfo by remember { mutableStateOf<com.example.utils.AppVersionUpdateInfo?>(null) }
     var showHomeGuideBanner by remember {
         mutableStateOf(!prefs.getBoolean("dismissed_home_quick_guide_v1", false))
     }
 
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
+
+    // Non-blocking remote version update check on startup when online
+    LaunchedEffect(Unit) {
+        val update = com.example.utils.AppUpdateAndLegalUtils.checkForAppUpdate(
+            context = context,
+            ignoreSnooze = false
+        )
+        if (update != null && update.isUpdateAvailable) {
+            activeUpdateInfo = update
+        }
+    }
+
+    if (activeUpdateInfo != null) {
+        val info = activeUpdateInfo!!
+        com.example.ui.components.AppVersionUpdateDialog(
+            updateInfo = info,
+            onDismissOrNotNow = {
+                if (!info.isSimulatedPreview) {
+                    com.example.utils.AppUpdateAndLegalUtils.snoozeOptionalUpdate(
+                        context = context,
+                        versionCode = info.latestVersionCode
+                    )
+                }
+                activeUpdateInfo = null
+            },
+            onUpdateNowClick = { url ->
+                runCatching {
+                    context.startActivity(
+                        android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))
+                    )
+                }
+                if (!info.forceUpdate || info.isSimulatedPreview) {
+                    activeUpdateInfo = null
+                }
+            }
+        )
+    }
 
     if (showAppQuickGuideDialog) {
         AppQuickGuideDialog(
@@ -494,15 +532,6 @@ fun HomeScreen(viewModel: FinanceViewModel, navController: NavController) {
                 }
             }
 
-            // 0. Unified Today Hub Banner (Tasks + Habits + Bills Due + Expiring Vault Docs)
-            item {
-                UnifiedTodayDashboardBanner(
-                    viewModel = viewModel,
-                    onOpenUnifiedToday = { navController.navigate("today_hub") },
-                    onOpenGlobalSearch = { showGlobalSearchDialog = true }
-                )
-            }
-
             // 0b. AI Assistant Quick Data Entry & Helpers Banner (if enabled)
             if ("ai_assistant" in enabledModules) {
                 item {
@@ -666,122 +695,6 @@ fun HomeScreen(viewModel: FinanceViewModel, navController: NavController) {
                                     modifier = Modifier.testTag("home_ai_insights_chip")
                                 )
                             }
-                        }
-                    }
-                }
-            }
-
-            // 0c. Daily Life & Pro Toolkit Quick Hub (Meditation Countdown, Vehicle Fuel Mileage, Safe Spend, Grocery, EMI & WhatsApp)
-            item {
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("home_daily_toolkit_card"),
-                    shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
-                    ),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f))
-                ) {
-                    Column(
-                        modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Icon(
-                                    Icons.Default.SelfImprovement,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary
-                                )
-                                Column {
-                                    Text(
-                                        "Daily Life & Pro Toolkit",
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        "Live Meditation Timer • Vehicle Fuel Mileage • Safe Spend • Grocery • EMI",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
-                            TextButton(onClick = { navController.navigate("daily_toolkit") }) {
-                                Text("Open All", fontWeight = FontWeight.Bold, maxLines = 1)
-                            }
-                        }
-
-                        // Highlighted Favorites Row: Meditation Countdown & Vehicle Fuel Mileage
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Button(
-                                onClick = { navController.navigate("daily_toolkit?tab=0") },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .testTag("home_toolkit_meditation_btn"),
-                                shape = RoundedCornerShape(12.dp),
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp)
-                            ) {
-                                Icon(Icons.Default.SelfImprovement, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text("Meditation Timer", fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
-                            FilledTonalButton(
-                                onClick = { navController.navigate("daily_toolkit?tab=1") },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .testTag("home_toolkit_fuel_btn"),
-                                shape = RoundedCornerShape(12.dp),
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp)
-                            ) {
-                                Icon(Icons.Default.LocalGasStation, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text("Vehicle Fuel", fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
-                        }
-
-                        // Secondary Pro Tools Strip
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            AssistChip(
-                                onClick = { navController.navigate("daily_toolkit?tab=2") },
-                                leadingIcon = { Icon(Icons.Default.Shield, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                                label = { Text("Safe-to-Spend & Subs") }
-                            )
-                            AssistChip(
-                                onClick = { navController.navigate("daily_toolkit?tab=3") },
-                                leadingIcon = { Icon(Icons.Default.ShoppingCart, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                                label = { Text("Smart Grocery List") }
-                            )
-                            AssistChip(
-                                onClick = { navController.navigate("daily_toolkit?tab=4") },
-                                leadingIcon = { Icon(Icons.Default.Calculate, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                                label = { Text("EMI & WhatsApp Reminder") }
-                            )
-                            AssistChip(
-                                onClick = { navController.navigate("daily_toolkit?tab=5") },
-                                leadingIcon = { Icon(Icons.Default.Verified, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                                label = { Text("Daily Wrap-Up & Passbook") }
-                            )
                         }
                     }
                 }

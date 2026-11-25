@@ -63,6 +63,9 @@
 Detailed documentation is organized in the [`docs/`](./docs) folder:
 - 📖 [**Complete Features Guide (`docs/FEATURES.md`)**](./docs/FEATURES.md) — Deep dive into all financial, productivity, offline AI, and Daily Toolkit modules.
 - 🔒 [**Security, Privacy & Anti-Spam Architecture (`docs/SECURITY_AND_PRIVACY.md`)**](./docs/SECURITY_AND_PRIVACY.md) — Offline-first storage, zero-key repository safety, permissions, and Google Sheet anti-spam security.
+- 🛡️ [**Official Privacy Policy (`docs/PRIVACY_POLICY.md`)**](./docs/PRIVACY_POLICY.md) — Play Store compliant privacy disclosure & user data rights.
+- 📜 [**Terms & Conditions (`docs/TERMS_AND_CONDITIONS.md`)**](./docs/TERMS_AND_CONDITIONS.md) — Terms of use, financial calculation disclaimer, and MIT license terms.
+- 🏪 [**Play Store & Remote Update Requirements (`docs/PLAY_STORE_REQUIREMENTS.md`)**](./docs/PLAY_STORE_REQUIREMENTS.md) — Google Play Data Safety answers, Store Listing copy, and remote `"Not Now" / "Force Update"` Google Apps Script.
 - 🤝 [**Open Source, Release & Contributing Guide (`docs/OPEN_SOURCE_AND_CONTRIBUTING.md`)**](./docs/OPEN_SOURCE_AND_CONTRIBUTING.md) — MIT License, building from source, publishing GitHub APK releases, and portfolio guide.
 
 ---

@@ -385,12 +385,40 @@ fun AppQuickGuideDialog(
 
                 HorizontalDivider()
 
-                // Bottom Action Buttons
+                // Bottom Action Buttons (All single-line, compact padding, zero text wrapping)
+                var showNestedLegalDialog by remember { mutableStateOf(false) }
+                if (showNestedLegalDialog) {
+                    LegalAndPrivacyCenterDialog(
+                        initialTabIndex = 0,
+                        onDismiss = { showNestedLegalDialog = false },
+                        onShowMessage = {}
+                    )
+                }
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    OutlinedButton(
+                        onClick = { showNestedLegalDialog = true },
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(42.dp)
+                            .testTag("guide_open_privacy_terms_btn"),
+                        shape = RoundedCornerShape(12.dp),
+                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp)
+                    ) {
+                        Icon(Icons.Default.PrivacyTip, contentDescription = null, modifier = Modifier.size(15.dp))
+                        Spacer(Modifier.width(4.dp))
+                        AutoSizeSingleLineText(
+                            text = "Privacy & Terms",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            minFontSizeSp = 8f
+                        )
+                    }
+
                     OutlinedButton(
                         onClick = {
                             onDismiss()
@@ -398,33 +426,37 @@ fun AppQuickGuideDialog(
                         },
                         modifier = Modifier
                             .weight(1f)
-                            .height(44.dp)
+                            .height(42.dp)
                             .testTag("guide_open_bug_report_btn"),
-                        shape = RoundedCornerShape(12.dp)
+                        shape = RoundedCornerShape(12.dp),
+                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp)
                     ) {
-                        Icon(Icons.Default.BugReport, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
+                        Icon(Icons.Default.BugReport, contentDescription = null, modifier = Modifier.size(15.dp))
+                        Spacer(Modifier.width(4.dp))
                         AutoSizeSingleLineText(
                             text = "Report Bug",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.SemiBold
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            minFontSizeSp = 8f
                         )
                     }
 
                     Button(
                         onClick = onDismiss,
                         modifier = Modifier
-                            .weight(1f)
-                            .height(44.dp)
+                            .weight(0.9f)
+                            .height(42.dp)
                             .testTag("guide_got_it_btn"),
-                        shape = RoundedCornerShape(12.dp)
+                        shape = RoundedCornerShape(12.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
                     ) {
-                        Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
+                        Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(15.dp))
+                        Spacer(Modifier.width(4.dp))
                         AutoSizeSingleLineText(
                             text = "Got It!",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            minFontSizeSp = 8f
                         )
                     }
                 }
@@ -862,12 +894,15 @@ fun BugReportAndFeedbackDialog(
 @Composable
 fun DeveloperSupportAndFeedbackSection(
     onOpenQuickGuide: () -> Unit,
-    onOpenBugReport: () -> Unit
+    onOpenBugReport: () -> Unit,
+    onOpenLegalCenter: (Int) -> Unit = {},
+    onCheckAppUpdate: () -> Unit = {},
+    onPreviewUpdateDialog: (Boolean) -> Unit = {}
 ) {
     val context = LocalContext.current
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(
-            "Developer, Support & Bug Report (Google Sheet Sync)",
+            "Updates, Legal, Privacy Policy & Developer Support",
             style = MaterialTheme.typography.titleSmall,
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.padding(start = 4.dp, bottom = 4.dp)
@@ -880,6 +915,137 @@ fun DeveloperSupportAndFeedbackSection(
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
         ) {
             Column {
+                // 1. App Version & Remote Update Checker + Interactive Previews
+                ListItem(
+                    colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
+                    modifier = Modifier
+                        .clickable { onCheckAppUpdate() }
+                        .testTag("check_app_update_settings_item"),
+                    leadingContent = {
+                        Icon(Icons.Default.SystemUpdateAlt, contentDescription = null, tint = Color(0xFF2E7D32))
+                    },
+                    headlineContent = {
+                        Text(
+                            "App Version v${com.example.utils.AppUpdateAndLegalUtils.CURRENT_VERSION_NAME} — Check for Updates",
+                            fontWeight = FontWeight.Bold
+                        )
+                    },
+                    supportingContent = {
+                        Text("Supports both Optional Update ('Not Now' / 'Update') and Critical Forced Update")
+                    },
+                    trailingContent = {
+                        Icon(Icons.Default.Refresh, contentDescription = "Check Updates")
+                    }
+                )
+
+                // Single-line Preview Buttons for Optional ("Not Now") vs Forced Update
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedButton(
+                        onClick = { onPreviewUpdateDialog(false) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(36.dp)
+                            .testTag("preview_optional_update_btn"),
+                        shape = RoundedCornerShape(10.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                    ) {
+                        Icon(Icons.Default.NotificationsActive, contentDescription = null, modifier = Modifier.size(14.dp))
+                        Spacer(Modifier.width(4.dp))
+                        AutoSizeSingleLineText(
+                            text = "Test 'Not Now' Update",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+
+                    FilledTonalButton(
+                        onClick = { onPreviewUpdateDialog(true) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(36.dp)
+                            .testTag("preview_forced_update_btn"),
+                        shape = RoundedCornerShape(10.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                    ) {
+                        Icon(Icons.Default.SecurityUpdateWarning, contentDescription = null, modifier = Modifier.size(14.dp))
+                        Spacer(Modifier.width(4.dp))
+                        AutoSizeSingleLineText(
+                            text = "Test Forced Update",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+                HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
+
+                // 2. Privacy Policy, Terms & Conditions & Play Store Data Safety
+                ListItem(
+                    colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
+                    modifier = Modifier
+                        .clickable { onOpenLegalCenter(0) }
+                        .testTag("open_privacy_policy_settings_item"),
+                    leadingContent = {
+                        Icon(Icons.Default.PrivacyTip, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    },
+                    headlineContent = {
+                        Text("Privacy Policy, Terms & Play Store Info", fontWeight = FontWeight.SemiBold)
+                    },
+                    supportingContent = {
+                        Text("100% On-Device Privacy Policy, Terms & Conditions, and Google Play Data Safety")
+                    },
+                    trailingContent = {
+                        Icon(Icons.Default.ChevronRight, contentDescription = null)
+                    }
+                )
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    listOf(
+                        "Privacy Policy" to 0,
+                        "Terms of Use" to 1,
+                        "Play Store Safety" to 2
+                    ).forEach { (label, tabIdx) ->
+                        Surface(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(32.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { onOpenLegalCenter(tabIdx) }
+                                .testTag("quick_legal_chip_$tabIdx"),
+                            shape = RoundedCornerShape(8.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                        ) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(horizontal = 6.dp)
+                            ) {
+                                AutoSizeSingleLineText(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
+                    }
+                }
+                HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
+
+                // 3. Developer Portfolio & MIT License
                 ListItem(
                     colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
                     modifier = Modifier
@@ -906,6 +1072,7 @@ fun DeveloperSupportAndFeedbackSection(
                 )
                 HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
 
+                // 4. Bug Report & Google Sheet Sync
                 ListItem(
                     colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
                     modifier = Modifier
@@ -926,6 +1093,7 @@ fun DeveloperSupportAndFeedbackSection(
                 )
                 HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
 
+                // 5. Quick Start Guide
                 ListItem(
                     colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
                     modifier = Modifier
@@ -948,3 +1116,4 @@ fun DeveloperSupportAndFeedbackSection(
         }
     }
 }
+

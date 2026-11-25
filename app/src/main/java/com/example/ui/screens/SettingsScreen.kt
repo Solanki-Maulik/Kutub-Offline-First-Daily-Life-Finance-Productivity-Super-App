@@ -102,13 +102,15 @@ fun SettingsScreen(navController: NavController, viewModel: FinanceViewModel) {
     var enableLockOnPinSave by remember { mutableStateOf(false) }
     var showAutoLockMenu by remember { mutableStateOf(false) }
     var showCurrencyMenu by remember { mutableStateOf(false) }
-    var showThemeMenu by remember { mutableStateOf(false) }
     var showDefaultAccountMenu by remember { mutableStateOf(false) }
     var showWeekStartMenu by remember { mutableStateOf(false) }
     var showResetDataDialog by remember { mutableStateOf(false) }
     var showYearEndCloseDialog by remember { mutableStateOf(false) }
     var showAppQuickGuideDialog by remember { mutableStateOf(false) }
     var showBugReportDialog by remember { mutableStateOf(false) }
+    var showLegalCenterDialog by remember { mutableStateOf(false) }
+    var legalCenterInitialTab by remember { mutableIntStateOf(0) }
+    var activeUpdateInfo by remember { mutableStateOf<com.example.utils.AppVersionUpdateInfo?>(null) }
 
     // Backup preview dialog state
     var pendingRestoreValidation by remember { mutableStateOf<BackupValidationResult?>(null) }
@@ -205,6 +207,42 @@ fun SettingsScreen(navController: NavController, viewModel: FinanceViewModel) {
             onDismiss = { showBugReportDialog = false },
             onShowMessage = { msg ->
                 coroutineScope.launch { snackbarHostState.showSnackbar(msg) }
+            }
+        )
+    }
+
+    if (showLegalCenterDialog) {
+        com.example.ui.components.LegalAndPrivacyCenterDialog(
+            initialTabIndex = legalCenterInitialTab,
+            onDismiss = { showLegalCenterDialog = false },
+            onShowMessage = { msg ->
+                coroutineScope.launch { snackbarHostState.showSnackbar(msg) }
+            }
+        )
+    }
+
+    if (activeUpdateInfo != null) {
+        val info = activeUpdateInfo!!
+        com.example.ui.components.AppVersionUpdateDialog(
+            updateInfo = info,
+            onDismissOrNotNow = {
+                if (!info.isSimulatedPreview) {
+                    com.example.utils.AppUpdateAndLegalUtils.snoozeOptionalUpdate(
+                        context = context,
+                        versionCode = info.latestVersionCode
+                    )
+                }
+                activeUpdateInfo = null
+            },
+            onUpdateNowClick = { url ->
+                runCatching {
+                    context.startActivity(
+                        android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))
+                    )
+                }
+                if (!info.forceUpdate || info.isSimulatedPreview) {
+                    activeUpdateInfo = null
+                }
             }
         )
     }
@@ -1134,32 +1172,36 @@ fun SettingsScreen(navController: NavController, viewModel: FinanceViewModel) {
                         }
                         HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
 
-                        // Theme Selector
-                        Box {
-                            ListItem(
-                                colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
-                                modifier = Modifier
-                                    .clickable { showThemeMenu = true }
-                                    .testTag("setting_theme_item"),
-                                leadingContent = { Icon(Icons.Default.Palette, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
-                                headlineContent = { Text("App Theme", fontWeight = FontWeight.SemiBold) },
-                                supportingContent = { Text("$themeMode Mode") },
-                                trailingContent = { Icon(Icons.Default.ArrowDropDown, contentDescription = null) }
-                            )
-                            DropdownMenu(
-                                expanded = showThemeMenu,
-                                onDismissRequest = { showThemeMenu = false }
+                        // 1-Tap Day / Night / Auto Theme Switcher
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 12.dp)
+                                .testTag("setting_theme_item"),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                listOf("System", "Light", "Dark").forEach { mode ->
-                                    DropdownMenuItem(
-                                        text = { Text("$mode Mode") },
-                                        onClick = {
-                                            viewModel.setThemeMode(mode)
-                                            showThemeMenu = false
-                                        }
+                                Icon(
+                                    Icons.Default.Palette,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("App Theme (Day / Night Mode)", fontWeight = FontWeight.SemiBold)
+                                    Text(
+                                        "Active: $themeMode Mode • Tap to switch instantly",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
                             }
+                            com.example.ui.components.QuickThemeSwitcherBar(
+                                currentThemeMode = themeMode,
+                                onSelectThemeMode = { mode -> viewModel.setThemeMode(mode) }
+                            )
                         }
                         HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
 
@@ -1442,11 +1484,36 @@ fun SettingsScreen(navController: NavController, viewModel: FinanceViewModel) {
                 }
             }
 
-            // 10. Developer Info, Contact Support & Bug Report (Google Sheet Sync)
+            // 10. Updates, Privacy Policy, Terms, Developer Info & Bug Report (Google Sheet Sync)
             item {
                 DeveloperSupportAndFeedbackSection(
                     onOpenQuickGuide = { showAppQuickGuideDialog = true },
-                    onOpenBugReport = { showBugReportDialog = true }
+                    onOpenBugReport = { showBugReportDialog = true },
+                    onOpenLegalCenter = { tabIndex ->
+                        legalCenterInitialTab = tabIndex
+                        showLegalCenterDialog = true
+                    },
+                    onCheckAppUpdate = {
+                        coroutineScope.launch {
+                            val info = com.example.utils.AppUpdateAndLegalUtils.checkForAppUpdate(
+                                context = context,
+                                ignoreSnooze = true
+                            )
+                            if (info != null && info.isUpdateAvailable) {
+                                activeUpdateInfo = info
+                            } else {
+                                snackbarHostState.showSnackbar(
+                                    "You are on the latest version (Kutub v${com.example.utils.AppUpdateAndLegalUtils.CURRENT_VERSION_NAME})!"
+                                )
+                            }
+                        }
+                    },
+                    onPreviewUpdateDialog = { isForced ->
+                        activeUpdateInfo = com.example.utils.AppUpdateAndLegalUtils.buildSimulatedUpdateInfo(
+                            context = context,
+                            forceUpdate = isForced
+                        )
+                    }
                 )
             }
         }
