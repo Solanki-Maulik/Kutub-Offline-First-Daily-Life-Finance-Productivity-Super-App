@@ -188,15 +188,44 @@ class ExampleRobolectricTest {
         assertTrue(com.example.utils.SupportAndFeedbackUtils.isRepetitiveGibberish("aaaaaaaaaaaa"))
         assertEquals("https://maulik-solanki.vercel.app", com.example.utils.SupportAndFeedbackUtils.PORTFOLIO_URL)
 
+        // Verify Today's Task completion rate & recurring task loop prevention:
+        // Completing 1 DAILY task spawns tomorrow's TODO clone, which MUST NOT appear in Today's Tasks or drop % to 50%.
+        val tomorrowMillis = now + 24L * 60L * 60L * 1000L
+        val completedTodayRecurring = TaskItem(
+            id = 101L,
+            title = "Morning Workout",
+            status = "DONE",
+            dueDateTime = now,
+            completedAt = now,
+            repeatFrequency = "DAILY"
+        )
+        val spawnedTomorrowClone = TaskItem(
+            id = 102L,
+            title = "Morning Workout",
+            status = "TODO",
+            dueDateTime = tomorrowMillis,
+            completedAt = null,
+            repeatFrequency = "DAILY"
+        )
+        val todayFiltered = TaskUtils.filterTasksForTodayView(listOf(completedTodayRecurring, spawnedTomorrowClone), nowMillis = now)
+        assertEquals(1, todayFiltered.size)
+        assertEquals(101L, todayFiltered.first().id)
+
+        val (completedTodayCount, totalTodayCount, completionPercent) =
+            TaskUtils.computeTodayCompletionMetrics(listOf(completedTodayRecurring, spawnedTomorrowClone), nowMillis = now)
+        assertEquals(1, totalTodayCount)
+        assertEquals(1, completedTodayCount)
+        assertEquals(100, completionPercent)
+
         // Verify AppUpdateAndLegalUtils remote update JSON parser (Optional "Not Now" vs Forced Update) & Legal docs
         val optionalUpdate = com.example.utils.AppUpdateAndLegalUtils.parseUpdateJsonPayload(
-            """{"latestVersionCode":3,"latestVersionName":"1.2.0","forceUpdate":false,"releaseTitle":"Kutub v1.2.0","releaseNotes":"New features","downloadUrl":"https://maulik-solanki.vercel.app"}"""
+            """{"latestVersionCode":4,"latestVersionName":"1.3.0","forceUpdate":false,"releaseTitle":"Kutub v1.3.0","releaseNotes":"New features","downloadUrl":"https://maulik-solanki.vercel.app"}"""
         )
         assertTrue(optionalUpdate != null && optionalUpdate.isUpdateAvailable && !optionalUpdate.forceUpdate)
-        assertEquals("1.2.0", optionalUpdate?.latestVersionName)
+        assertEquals("1.3.0", optionalUpdate?.latestVersionName)
 
         val forcedUpdate = com.example.utils.AppUpdateAndLegalUtils.parseUpdateJsonPayload(
-            """{"latestVersionCode":4,"latestVersionName":"1.3.0","forceUpdate":true,"releaseTitle":"Critical Update"}"""
+            """{"latestVersionCode":5,"latestVersionName":"1.4.0","forceUpdate":true,"releaseTitle":"Critical Update"}"""
         )
         assertTrue(forcedUpdate != null && forcedUpdate.isUpdateAvailable && forcedUpdate.forceUpdate)
         assertTrue(com.example.utils.AppUpdateAndLegalUtils.PRIVACY_POLICY_SECTIONS.size >= 5)

@@ -3,7 +3,6 @@ package com.example.ui
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -81,7 +80,7 @@ fun MainScreen(viewModel: FinanceViewModel) {
             Row(modifier = Modifier.fillMaxSize()) {
                 if (showPrimaryNavigation) {
                     NavigationRail(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        containerColor = MaterialTheme.colorScheme.surface,
                         header = {
                             FloatingActionButton(
                                 onClick = { navController.navigate(Screen.Add.route) },
@@ -133,42 +132,47 @@ fun MainScreen(viewModel: FinanceViewModel) {
                 containerColor = MaterialTheme.colorScheme.background,
                 bottomBar = {
                     if (showPrimaryNavigation) {
-                        NavigationBar(
-                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                            tonalElevation = 2.dp,
-                            modifier = Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant)
-                        ) {
-                            visibleNavItems.forEach { screen ->
-                                val isSelected = currentRoute == screen.route ||
-                                    (screen == Screen.Money && currentRoute == Screen.History.route)
-                                NavigationBarItem(
-                                    selected = isSelected,
-                                    onClick = { navigateToHubTab(navController, currentRoute, screen.route) },
-                                    icon = {
-                                        Icon(
-                                            screen.icon,
-                                            contentDescription = screen.title,
-                                            modifier = Modifier.size(22.dp)
-                                        )
-                                    },
-                                    label = {
-                                        com.example.ui.components.AutoSizeSingleLineText(
-                                            text = screen.title,
-                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                            minFontSizeSp = 8.5f
-                                        )
-                                    },
-                                    alwaysShowLabel = true,
-                                    colors = NavigationBarItemDefaults.colors(
-                                        selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                        selectedTextColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                        indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                    ),
-                                    modifier = Modifier.testTag("bottom_nav_${screen.route}")
-                                )
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            HorizontalDivider(
+                                thickness = 0.5.dp,
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.8f)
+                            )
+                            NavigationBar(
+                                containerColor = MaterialTheme.colorScheme.surface,
+                                tonalElevation = 0.dp
+                            ) {
+                                visibleNavItems.forEach { screen ->
+                                    val isSelected = currentRoute == screen.route ||
+                                        (screen == Screen.Money && currentRoute == Screen.History.route)
+                                    NavigationBarItem(
+                                        selected = isSelected,
+                                        onClick = { navigateToHubTab(navController, currentRoute, screen.route) },
+                                        icon = {
+                                            Icon(
+                                                screen.icon,
+                                                contentDescription = screen.title,
+                                                modifier = Modifier.size(22.dp)
+                                            )
+                                        },
+                                        label = {
+                                            com.example.ui.components.AutoSizeSingleLineText(
+                                                text = screen.title,
+                                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                                minFontSizeSp = 8.5f
+                                            )
+                                        },
+                                        alwaysShowLabel = true,
+                                        colors = NavigationBarItemDefaults.colors(
+                                            selectedIconColor = MaterialTheme.colorScheme.primary,
+                                            selectedTextColor = MaterialTheme.colorScheme.primary,
+                                            indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                        ),
+                                        modifier = Modifier.testTag("bottom_nav_${screen.route}")
+                                    )
+                                }
                             }
                         }
                     }

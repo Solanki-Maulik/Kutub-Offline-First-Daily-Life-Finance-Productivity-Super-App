@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -13,7 +14,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -22,6 +25,12 @@ import androidx.navigation.NavController
 import com.example.data.ScheduleEvent
 import com.example.data.TaskItem
 import com.example.ui.components.AutoSizeSingleLineText
+import com.example.ui.theme.HeroDarkEmeraldEnd
+import com.example.ui.theme.HeroDarkEmeraldMid
+import com.example.ui.theme.HeroDarkEmeraldStart
+import com.example.ui.theme.HeroEmeraldEnd
+import com.example.ui.theme.HeroEmeraldMid
+import com.example.ui.theme.HeroEmeraldStart
 import com.example.utils.TaskUtils
 import com.example.viewmodel.FinanceViewModel
 import java.util.Calendar
@@ -341,59 +350,85 @@ private fun TodayView(
         verticalArrangement = Arrangement.spacedBy(14.dp),
         contentPadding = PaddingValues(top = 14.dp, bottom = 96.dp)
     ) {
-        // 1. Streak and Daily Completion Stats Hero Banner
+        // 1. Streak and Daily Completion Stats Hero Banner (Theme-Aware Emerald Gradient)
         item {
-            Card(
-                modifier = Modifier.fillMaxWidth().testTag("streak_hero_card"),
-                shape = RoundedCornerShape(22.dp),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF3E0)),
-                border = BorderStroke(1.5.dp, Color(0xFFFFB74D))
+            val isDark = MaterialTheme.colorScheme.background.luminance() < 0.3f
+            val heroStops = if (isDark) {
+                listOf(HeroDarkEmeraldStart, HeroDarkEmeraldMid, HeroDarkEmeraldEnd)
+            } else {
+                listOf(HeroEmeraldStart, HeroEmeraldMid, HeroEmeraldEnd)
+            }
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("streak_hero_card"),
+                shape = RoundedCornerShape(24.dp),
+                shadowElevation = if (isDark) 2.dp else 4.dp,
+                border = BorderStroke(0.75.dp, Color.White.copy(alpha = 0.18f))
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(18.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Brush.linearGradient(colors = heroStops))
+                        .padding(18.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("🔥", style = MaterialTheme.typography.titleLarge)
+                            Icon(
+                                Icons.Default.LocalFireDepartment,
+                                contentDescription = null,
+                                tint = Color(0xFFFBBF24),
+                                modifier = Modifier.size(22.dp)
+                            )
                             Spacer(Modifier.width(6.dp))
                             AutoSizeSingleLineText(
                                 text = "${taskStats.currentStreak} Day Streak",
                                 style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.Bold,
-                                color = Color(0xFFE65100)
+                                color = Color.White,
+                                minFontSizeSp = 15f
                             )
                         }
+                        Spacer(Modifier.height(2.dp))
                         Text(
-                            "Best streak: ${taskStats.maxStreak} days • ${taskStats.completedTodayCount} tasks completed today",
+                            "Best: ${taskStats.maxStreak} days • ${taskStats.completedTodayCount} completed today",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = Color.White.copy(alpha = 0.82f)
                         )
-                        Spacer(Modifier.height(8.dp))
+                        Spacer(Modifier.height(10.dp))
                         LinearProgressIndicator(
                             progress = { (taskStats.completionRatePercent / 100f).coerceIn(0f, 1f) },
-                            modifier = Modifier.fillMaxWidth().height(8.dp).clip(CircleShape),
-                            color = Color(0xFFF57C00),
-                            trackColor = Color(0xFFFFE0B2)
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(7.dp)
+                                .clip(CircleShape),
+                            color = Color(0xFF34D399),
+                            trackColor = Color.White.copy(alpha = 0.22f)
                         )
                     }
-                    Spacer(Modifier.width(12.dp))
+                    Spacer(Modifier.width(14.dp))
                     Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = Color(0xFFFFE0B2)
+                        shape = RoundedCornerShape(16.dp),
+                        color = Color.White.copy(alpha = 0.16f),
+                        border = BorderStroke(0.75.dp, Color.White.copy(alpha = 0.24f))
                     ) {
                         Column(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Text(
                                 "${taskStats.completionRatePercent}%",
                                 style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFFE65100)
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color.White
                             )
-                            Text("Done", style = MaterialTheme.typography.labelSmall, color = Color(0xFFE65100))
+                            Text(
+                                "Today",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color.White.copy(alpha = 0.84f)
+                            )
                         }
                     }
                 }
@@ -468,24 +503,43 @@ private fun TodayView(
             item {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
+                    shape = RoundedCornerShape(22.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
                 ) {
                     Column(
-                        modifier = Modifier.fillMaxWidth().padding(32.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(28.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Icon(
-                            Icons.Default.CheckCircleOutline,
-                            contentDescription = null,
-                            tint = Color(0xFF2E7D32),
-                            modifier = Modifier.size(48.dp)
+                        Box(
+                            modifier = Modifier
+                                .size(56.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.primaryContainer),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                Icons.Default.CheckCircle,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(32.dp)
+                            )
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        Text(
+                            if (taskStats.completedTodayCount > 0) "100% Done for Today!" else "All Clear for Today!",
+                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.titleMedium
                         )
-                        Spacer(Modifier.height(8.dp))
-                        Text("All Clear for Today!", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            "You have no tasks or events pending today. Plan ahead or take a break!",
+                            if (taskStats.completedTodayCount > 0) {
+                                "You finished ${taskStats.completedTodayCount} task${if (taskStats.completedTodayCount > 1) "s" else ""} today. Any recurring tasks are safely scheduled in Upcoming."
+                            } else {
+                                "You have no tasks or events pending today. Plan ahead or take a break!"
+                            },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center

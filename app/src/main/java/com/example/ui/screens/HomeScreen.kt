@@ -19,13 +19,23 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.ui.theme.HeroDarkEmeraldEnd
+import com.example.ui.theme.HeroDarkEmeraldMid
+import com.example.ui.theme.HeroDarkEmeraldStart
+import com.example.ui.theme.HeroEmeraldEnd
+import com.example.ui.theme.HeroEmeraldMid
+import com.example.ui.theme.HeroEmeraldStart
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.example.data.Account
@@ -770,145 +780,196 @@ fun HomeScreen(viewModel: FinanceViewModel, navController: NavController) {
                 }
             }
 
-            // 1. Balance Cards (Total, Cash, Bank)
+            // 1. Hero Net Balance Card (Signature Emerald-Teal Gradient + Glassmorphic Cash/Bank Split)
             item {
-                Card(
+                val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.3f
+                val heroGradient = if (isDarkTheme) {
+                    listOf(HeroDarkEmeraldStart, HeroDarkEmeraldMid, HeroDarkEmeraldEnd)
+                } else {
+                    listOf(HeroEmeraldStart, HeroEmeraldMid, HeroEmeraldEnd)
+                }
+                Surface(
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("home_total_balance_card"),
-                    shape = RoundedCornerShape(26.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                    shape = RoundedCornerShape(28.dp),
+                    shadowElevation = if (isDarkTheme) 2.dp else 6.dp,
+                    border = BorderStroke(
+                        width = 0.75.dp,
+                        color = Color.White.copy(alpha = if (isDarkTheme) 0.14f else 0.22f)
+                    )
                 ) {
-                    Column(modifier = Modifier.padding(20.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Icon(
-                                    Icons.Default.AccountBalanceWallet,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp),
-                                    tint = MaterialTheme.colorScheme.onPrimaryContainer
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(Brush.linearGradient(colors = heroGradient))
+                            .drawBehind {
+                                drawCircle(
+                                    color = Color.White.copy(alpha = 0.08f),
+                                    radius = size.width * 0.42f,
+                                    center = Offset(size.width * 0.92f, size.height * 0.08f)
                                 )
-                                Text(
-                                    "Total Balance",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                drawCircle(
+                                    color = Color(0xFF34D399).copy(alpha = 0.10f),
+                                    radius = size.width * 0.32f,
+                                    center = Offset(size.width * 0.10f, size.height * 0.95f)
                                 )
                             }
-
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.12f),
-                                modifier = Modifier.clickable { navController.navigate("accounts") }
-                            ) {
-                                Text(
-                                    "${accounts.size} ACCOUNTS",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                )
-                            }
-                        }
-
-                        Spacer(Modifier.height(8.dp))
-
-                        AutoSizeSingleLineText(
-                            text = formatMoney(totalBalance),
-                            style = MaterialTheme.typography.displaySmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            minFontSizeSp = 18f
-                        )
-
-                        Spacer(Modifier.height(16.dp))
-
-                        // Cash in Hand & Bank Balance Split Row
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            // Cash in Hand
-                            Surface(
-                                shape = RoundedCornerShape(16.dp),
-                                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clickable { navController.navigate("accounts") }
+                    ) {
+                        Column(modifier = Modifier.padding(20.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     Box(
                                         modifier = Modifier
-                                            .size(32.dp)
-                                            .clip(RoundedCornerShape(10.dp))
-                                            .background(Color(0xFFE8F5E9)),
+                                            .size(28.dp)
+                                            .clip(CircleShape)
+                                            .background(Color.White.copy(alpha = 0.16f)),
                                         contentAlignment = Alignment.Center
                                     ) {
-                                        Icon(Icons.Default.Payments, contentDescription = null, tint = Color(0xFF2E7D32), modifier = Modifier.size(16.dp))
-                                    }
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        AutoSizeSingleLineText(
-                                            text = "Cash in Hand",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            minFontSizeSp = 9f
-                                        )
-                                        AutoSizeSingleLineText(
-                                            text = formatMoney(cashBalance),
-                                            style = MaterialTheme.typography.labelLarge,
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.onSurface,
-                                            minFontSizeSp = 10f
+                                        Icon(
+                                            Icons.Default.AccountBalanceWallet,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(15.dp),
+                                            tint = Color.White
                                         )
                                     }
+                                    Text(
+                                        "Total Balance",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = Color.White.copy(alpha = 0.9f)
+                                    )
+                                }
+
+                                Surface(
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = Color.White.copy(alpha = 0.16f),
+                                    border = BorderStroke(0.75.dp, Color.White.copy(alpha = 0.24f)),
+                                    modifier = Modifier.clickable { navController.navigate("accounts") }
+                                ) {
+                                    Text(
+                                        "${accounts.size} ACCOUNTS",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.White,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                    )
                                 }
                             }
 
-                            // Bank Balance
-                            Surface(
-                                shape = RoundedCornerShape(16.dp),
-                                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clickable { navController.navigate("accounts") }
+                            Spacer(Modifier.height(10.dp))
+
+                            AutoSizeSingleLineText(
+                                text = formatMoney(totalBalance),
+                                style = MaterialTheme.typography.displaySmall,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color.White,
+                                minFontSizeSp = 18f
+                            )
+
+                            Spacer(Modifier.height(16.dp))
+
+                            // Glassmorphic Cash in Hand & Bank Balance Split Row
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                // Cash in Hand
+                                Surface(
+                                    shape = RoundedCornerShape(18.dp),
+                                    color = Color.White.copy(alpha = 0.14f),
+                                    border = BorderStroke(0.75.dp, Color.White.copy(alpha = 0.20f)),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clickable { navController.navigate("accounts") }
                                 ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(32.dp)
-                                            .clip(RoundedCornerShape(10.dp))
-                                            .background(Color(0xFFE3F2FD)),
-                                        contentAlignment = Alignment.Center
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(9.dp)
                                     ) {
-                                        Icon(Icons.Default.AccountBalance, contentDescription = null, tint = Color(0xFF1565C0), modifier = Modifier.size(16.dp))
+                                        Box(
+                                            modifier = Modifier
+                                                .size(32.dp)
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .background(Color(0xFF34D399).copy(alpha = 0.25f)),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                Icons.Default.Payments,
+                                                contentDescription = null,
+                                                tint = Color(0xFFA7F3D0),
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            AutoSizeSingleLineText(
+                                                text = "Cash in Hand",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = Color.White.copy(alpha = 0.78f),
+                                                minFontSizeSp = 9f
+                                            )
+                                            AutoSizeSingleLineText(
+                                                text = formatMoney(cashBalance),
+                                                style = MaterialTheme.typography.labelLarge,
+                                                fontWeight = FontWeight.Bold,
+                                                color = Color.White,
+                                                minFontSizeSp = 10f
+                                            )
+                                        }
                                     }
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        AutoSizeSingleLineText(
-                                            text = "Bank Balance",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            minFontSizeSp = 9f
-                                        )
-                                        AutoSizeSingleLineText(
-                                            text = formatMoney(bankBalance),
-                                            style = MaterialTheme.typography.labelLarge,
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.onSurface,
-                                            minFontSizeSp = 10f
-                                        )
+                                }
+
+                                // Bank Balance
+                                Surface(
+                                    shape = RoundedCornerShape(18.dp),
+                                    color = Color.White.copy(alpha = 0.14f),
+                                    border = BorderStroke(0.75.dp, Color.White.copy(alpha = 0.20f)),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clickable { navController.navigate("accounts") }
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(9.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(32.dp)
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .background(Color(0xFF93C5FD).copy(alpha = 0.24f)),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                Icons.Default.AccountBalance,
+                                                contentDescription = null,
+                                                tint = Color(0xFFDBEAFE),
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            AutoSizeSingleLineText(
+                                                text = "Bank Balance",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = Color.White.copy(alpha = 0.78f),
+                                                minFontSizeSp = 9f
+                                            )
+                                            AutoSizeSingleLineText(
+                                                text = formatMoney(bankBalance),
+                                                style = MaterialTheme.typography.labelLarge,
+                                                fontWeight = FontWeight.Bold,
+                                                color = Color.White,
+                                                minFontSizeSp = 10f
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -917,28 +978,38 @@ fun HomeScreen(viewModel: FinanceViewModel, navController: NavController) {
                 }
             }
 
-            // 2. Quick Actions Row (5 distinct buttons: Add expense, Add income, Transfer, Add task, Add note)
+            // 2. Quick Actions Row (Expense, Income, Transfer, Focus, Fuel, Task, Note, Bills, Goals & more)
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        "Quick Actions",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            "Quick Actions",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+                        Text(
+                            "Swipe for more →",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
 
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         // 1. Add Expense
                         QuickActionButton(
                             label = "Expense",
                             icon = Icons.Default.ArrowOutward,
-                            containerColor = Color(0xFFFFEBEE),
-                            contentColor = Color(0xFFC62828),
+                            accentColor = Color(0xFFDC2626),
                             testTag = "quick_action_expense",
                             onClick = { showQuickAddExpense = true }
                         )
@@ -947,8 +1018,7 @@ fun HomeScreen(viewModel: FinanceViewModel, navController: NavController) {
                         QuickActionButton(
                             label = "Income",
                             icon = Icons.Default.ArrowDownward,
-                            containerColor = Color(0xFFE8F5E9),
-                            contentColor = Color(0xFF2E7D32),
+                            accentColor = Color(0xFF0D7A67),
                             testTag = "quick_action_income",
                             onClick = { showQuickAddIncome = true }
                         )
@@ -957,111 +1027,119 @@ fun HomeScreen(viewModel: FinanceViewModel, navController: NavController) {
                         QuickActionButton(
                             label = "Transfer",
                             icon = Icons.Default.SwapHoriz,
-                            containerColor = Color(0xFFE3F2FD),
-                            contentColor = Color(0xFF1565C0),
+                            accentColor = Color(0xFF2563EB),
                             testTag = "quick_action_transfer",
                             onClick = { showTransferDialog = true }
                         )
 
-                        // 4. Add Task
+                        // 4. Focus Mode (Deep Focus & Meditation Timer)
+                        QuickActionButton(
+                            label = "Focus",
+                            icon = Icons.Default.SelfImprovement,
+                            accentColor = Color(0xFF7C3AED),
+                            testTag = "quick_action_focus_mode",
+                            onClick = { navController.navigate("daily_toolkit?tab=0") }
+                        )
+
+                        // 5. Petrol & Fuel Manager
+                        QuickActionButton(
+                            label = "Fuel Log",
+                            icon = Icons.Default.LocalGasStation,
+                            accentColor = Color(0xFFD97706),
+                            testTag = "quick_action_fuel_manager",
+                            onClick = { navController.navigate("daily_toolkit?tab=1") }
+                        )
+
+                        // 6. Add Task
                         if ("tasks" in enabledModules) {
                             QuickActionButton(
                                 label = "Add Task",
                                 icon = Icons.Default.Checklist,
-                                containerColor = Color(0xFFF3E5F5),
-                                contentColor = Color(0xFF7B1FA2),
+                                accentColor = Color(0xFF9333EA),
                                 testTag = "quick_action_task",
                                 onClick = { navController.navigate("tasks") }
                             )
                         }
 
-                        // 5. Add Note
+                        // 7. Add Note
                         if ("notes" in enabledModules) {
                             QuickActionButton(
                                 label = "Add Note",
                                 icon = Icons.Default.EditNote,
-                                containerColor = Color(0xFFFFF3E0),
-                                contentColor = Color(0xFFE65100),
+                                accentColor = Color(0xFFEA580C),
                                 testTag = "quick_action_note",
                                 onClick = { showQuickNoteDialog = true }
                             )
                         }
 
-                        // 6. Bills
+                        // 8. Bills
                         QuickActionButton(
                             label = "Bills",
                             icon = Icons.Default.Receipt,
-                            containerColor = Color(0xFFE8EAF6),
-                            contentColor = Color(0xFF283593),
+                            accentColor = Color(0xFF4F46E5),
                             testTag = "quick_action_bills",
                             onClick = { navController.navigate("bills") }
                         )
 
-                        // 7. Goals
+                        // 9. Goals
                         QuickActionButton(
                             label = "Goals",
                             icon = Icons.Default.Savings,
-                            containerColor = Color(0xFFE0F2F1),
-                            contentColor = Color(0xFF00695C),
+                            accentColor = Color(0xFF0F766E),
                             testTag = "quick_action_goals",
                             onClick = { navController.navigate("goals") }
                         )
 
-                        // 8. Split Bills
+                        // 10. Split Bills
                         if ("split_bills" in enabledModules) {
                             QuickActionButton(
                                 label = "Split Bills",
                                 icon = Icons.Default.Groups,
-                                containerColor = Color(0xFFE1F5FE),
-                                contentColor = Color(0xFF0277BD),
+                                accentColor = Color(0xFF0284C7),
                                 testTag = "quick_action_split_bills",
                                 onClick = { navController.navigate("split_bills") }
                             )
                         }
 
-                        // 9. Habits
+                        // 11. Habits
                         if ("habits" in enabledModules) {
                             QuickActionButton(
                                 label = "Habits",
                                 icon = Icons.Default.LocalFireDepartment,
-                                containerColor = Color(0xFFFBE9E7),
-                                contentColor = Color(0xFFD84315),
+                                accentColor = Color(0xFFE11D48),
                                 testTag = "quick_action_habits",
                                 onClick = { navController.navigate("habits") }
                             )
                         }
 
-                        // 10. Investments & Net Worth
+                        // 12. Investments & Net Worth
                         if ("investments" in enabledModules) {
                             QuickActionButton(
                                 label = "Invest",
                                 icon = Icons.Default.TrendingUp,
-                                containerColor = Color(0xFFE8F5E9),
-                                contentColor = Color(0xFF1B5E20),
+                                accentColor = Color(0xFF16A34A),
                                 testTag = "quick_action_investments",
                                 onClick = { navController.navigate("investments") }
                             )
                         }
 
-                        // 11. Document Vault
+                        // 13. Document Vault
                         if ("document_vault" in enabledModules) {
                             QuickActionButton(
                                 label = "Doc Vault",
                                 icon = Icons.Default.FolderSpecial,
-                                containerColor = Color(0xFFEDE7F6),
-                                contentColor = Color(0xFF4527A0),
+                                accentColor = Color(0xFF6D28D9),
                                 testTag = "quick_action_document_vault",
                                 onClick = { navController.navigate("document_vault") }
                             )
                         }
 
-                        // 12. All Notes
+                        // 14. All Notes
                         if ("notes" in enabledModules) {
                             QuickActionButton(
                                 label = "Notes Hub",
                                 icon = Icons.Default.Notes,
-                                containerColor = Color(0xFFFFF8E1),
-                                contentColor = Color(0xFFF57F17),
+                                accentColor = Color(0xFFCA8A04),
                                 testTag = "quick_action_notes_hub",
                                 onClick = { navController.navigate("notes") }
                             )
@@ -1074,9 +1152,10 @@ fun HomeScreen(viewModel: FinanceViewModel, navController: NavController) {
             item {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(22.dp),
+                    shape = RoundedCornerShape(24.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
                 ) {
                     Column(modifier = Modifier.padding(18.dp)) {
                         Row(
@@ -1212,9 +1291,10 @@ fun HomeScreen(viewModel: FinanceViewModel, navController: NavController) {
                             .fillMaxWidth()
                             .clickable { navController.navigate("udhaar") }
                             .testTag("home_udhaar_card"),
-                        shape = RoundedCornerShape(22.dp),
+                        shape = RoundedCornerShape(24.dp),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+                        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
                     ) {
                         Column(modifier = Modifier.padding(18.dp)) {
                             Row(
@@ -1222,8 +1302,16 @@ fun HomeScreen(viewModel: FinanceViewModel, navController: NavController) {
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    Icon(Icons.Default.People, contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(30.dp)
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .background(MaterialTheme.colorScheme.primaryContainer),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(Icons.Default.People, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                                    }
                                     Text("Pending Udhaar (Khata)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                                 }
                                 Icon(Icons.Default.ArrowForward, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
@@ -1233,33 +1321,47 @@ fun HomeScreen(viewModel: FinanceViewModel, navController: NavController) {
 
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 // To Receive
                                 Surface(
-                                    shape = RoundedCornerShape(14.dp),
-                                    color = Color(0xFFE8F5E9),
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)),
                                     modifier = Modifier.weight(1f)
                                 ) {
                                     Column(modifier = Modifier.padding(12.dp)) {
-                                        Text("To Receive", style = MaterialTheme.typography.labelSmall, color = Color(0xFF2E7D32), fontWeight = FontWeight.SemiBold)
+                                        Text("To Receive", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
                                         Spacer(Modifier.height(4.dp))
-                                        Text(formatMoney(totalOwedToMe), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color(0xFF1B5E20))
-                                        Text("They owe you", style = MaterialTheme.typography.labelSmall, color = Color(0xFF388E3C))
+                                        AutoSizeSingleLineText(
+                                            text = formatMoney(totalOwedToMe),
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                            minFontSizeSp = 12f
+                                        )
+                                        Text("They owe you", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                 }
 
                                 // To Pay
                                 Surface(
-                                    shape = RoundedCornerShape(14.dp),
-                                    color = Color(0xFFFFEBEE),
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.55f),
+                                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.22f)),
                                     modifier = Modifier.weight(1f)
                                 ) {
                                     Column(modifier = Modifier.padding(12.dp)) {
-                                        Text("To Pay", style = MaterialTheme.typography.labelSmall, color = Color(0xFFC62828), fontWeight = FontWeight.SemiBold)
+                                        Text("To Pay", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold)
                                         Spacer(Modifier.height(4.dp))
-                                        Text(formatMoney(totalOwedByMe), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color(0xFFB71C1C))
-                                        Text("You owe them", style = MaterialTheme.typography.labelSmall, color = Color(0xFFD32F2F))
+                                        AutoSizeSingleLineText(
+                                            text = formatMoney(totalOwedByMe),
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onErrorContainer,
+                                            minFontSizeSp = 12f
+                                        )
+                                        Text("You owe them", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                 }
                             }
@@ -1340,9 +1442,10 @@ fun HomeScreen(viewModel: FinanceViewModel, navController: NavController) {
                             .fillMaxWidth()
                             .clickable { navController.navigate("add?id=${transaction.id}") }
                             .testTag("latest_transaction_item_${transaction.id}"),
-                        shape = RoundedCornerShape(18.dp),
+                        shape = RoundedCornerShape(20.dp),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                        elevation = CardDefaults.cardElevation(defaultElevation = 0.75.dp),
+                        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
                     ) {
                         Row(
                             modifier = Modifier
@@ -1443,38 +1546,51 @@ fun HomeScreen(viewModel: FinanceViewModel, navController: NavController) {
 private fun QuickActionButton(
     label: String,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
-    containerColor: Color,
-    contentColor: Color,
+    accentColor: Color,
     testTag: String,
     onClick: () -> Unit
 ) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
+    val isDarkSurface = MaterialTheme.colorScheme.background.luminance() < 0.3f
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surface,
+        tonalElevation = 1.dp,
+        shadowElevation = if (isDarkSurface) 0.dp else 1.5.dp,
+        border = BorderStroke(
+            width = 0.75.dp,
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f)
+        ),
         modifier = Modifier
-            .clickable(onClick = onClick)
+            .width(72.dp)
             .testTag(testTag)
-            .padding(vertical = 4.dp)
     ) {
-        Box(
-            modifier = Modifier
-                .size(54.dp)
-                .clip(RoundedCornerShape(16.dp))
-                .background(containerColor),
-            contentAlignment = Alignment.Center
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 10.dp)
         ) {
-            Icon(
-                icon,
-                contentDescription = label,
-                tint = contentColor,
-                modifier = Modifier.size(24.dp)
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(accentColor.copy(alpha = if (isDarkSurface) 0.22f else 0.13f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    icon,
+                    contentDescription = label,
+                    tint = if (isDarkSurface) accentColor.copy(alpha = 0.95f) else accentColor,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+            Spacer(Modifier.height(7.dp))
+            AutoSizeSingleLineText(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+                minFontSizeSp = 9.5f
             )
         }
-        Spacer(Modifier.height(6.dp))
-        Text(
-            label,
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurface
-        )
     }
 }

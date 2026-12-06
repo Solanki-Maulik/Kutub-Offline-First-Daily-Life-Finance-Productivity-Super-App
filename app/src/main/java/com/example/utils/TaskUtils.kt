@@ -69,6 +69,59 @@ object TaskUtils {
                 cal1.get(Calendar.DAY_OF_YEAR) == cal2.get(Calendar.DAY_OF_YEAR)
     }
 
+    /**
+     * Returns true if [millis] falls on a calendar day strictly after today (tomorrow or later).
+     */
+    fun isFutureDate(millis: Long?, nowMillis: Long = System.currentTimeMillis()): Boolean {
+        if (millis == null || millis <= 0L) return false
+        val endOfToday = Calendar.getInstance().apply {
+            timeInMillis = nowMillis
+            set(Calendar.HOUR_OF_DAY, 23)
+            set(Calendar.MINUTE, 59)
+            set(Calendar.SECOND, 59)
+            set(Calendar.MILLISECOND, 999)
+        }.timeInMillis
+        return millis > endOfToday
+    }
+
+    /**
+     * Returns tasks relevant to Today's actionable scope:
+     * - Active tasks (TODO / DOING) that are due today, overdue, or undated (strictly excludes future tomorrow+ occurrences).
+     * - Completed tasks (DONE) that were completed today or were due today.
+     * Prevents newly spawned tomorrow occurrences of Daily/Weekly recurring tasks from appearing in Today's list
+     * or causing an infinite completion loop.
+     */
+    fun filterTasksForTodayView(
+        allTasks: List<TaskItem>,
+        nowMillis: Long = System.currentTimeMillis()
+    ): List<TaskItem> {
+        val todayIso = getIsoDate(nowMillis)
+        return allTasks.filter { task ->
+            if (task.status == "DONE") {
+                val completedToday = task.completedAt != null && task.completedAt > 0L && getIsoDate(task.completedAt) == todayIso
+                val dueToday = task.dueDateTime != null && task.dueDateTime > 0L && getIsoDate(task.dueDateTime) == todayIso
+                completedToday || dueToday
+            } else {
+                !isFutureDate(task.dueDateTime, nowMillis)
+            }
+        }
+    }
+
+    /**
+     * Computes (completedCount, totalCount, completionRatePercent) strictly for Today's actionable tasks
+     * so completing 1 of 1 task always yields 100% (never 50% due to a future recurring copy).
+     */
+    fun computeTodayCompletionMetrics(
+        allTasks: List<TaskItem>,
+        nowMillis: Long = System.currentTimeMillis()
+    ): Triple<Int, Int, Int> {
+        val todayScope = filterTasksForTodayView(allTasks, nowMillis)
+        val total = todayScope.size
+        val done = todayScope.count { it.status == "DONE" }
+        val percent = if (total > 0) ((done.toDouble() / total) * 100.0).toInt().coerceIn(0, 100) else 0
+        return Triple(done, total, percent)
+    }
+
     fun calculateNewStreak(lastDate: String?, currentStreak: Int, maxStreak: Int): Pair<Int, Int> {
         val today = getTodayIsoDate()
         if (lastDate == today) {

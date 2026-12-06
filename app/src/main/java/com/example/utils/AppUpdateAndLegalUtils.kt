@@ -28,9 +28,9 @@ data class LegalSectionItem(
 )
 
 object AppUpdateAndLegalUtils {
-    const val CURRENT_VERSION_NAME = "1.1.0"
-    const val CURRENT_VERSION_CODE = 2
-    const val EFFECTIVE_DATE = "November 2026"
+    const val CURRENT_VERSION_NAME = "1.2.0"
+    const val CURRENT_VERSION_CODE = 3
+    const val EFFECTIVE_DATE = "December 2026"
     const val DEFAULT_RELEASE_DOWNLOAD_URL = "https://maulik-solanki.vercel.app"
 
     private const val PREFS_NAME = "kutub_update_and_legal_prefs"
@@ -217,19 +217,19 @@ object AppUpdateAndLegalUtils {
         return AppVersionUpdateInfo(
             currentVersionName = CURRENT_VERSION_NAME,
             currentVersionCode = CURRENT_VERSION_CODE,
-            latestVersionName = "1.2.0",
+            latestVersionName = "1.3.0",
             latestVersionCode = CURRENT_VERSION_CODE + 1,
             isUpdateAvailable = true,
             forceUpdate = forceUpdate,
             releaseTitle = if (forceUpdate) {
-                "Critical Security & Ledger Update (v1.2.0)"
+                "Critical Security & Ledger Update (v1.3.0)"
             } else {
-                "New Version Available — Kutub v1.2.0"
+                "New Version Available — Kutub v1.3.0"
             },
-            releaseNotes = "• Petrol Pump Fuel Draft & Later Odometer Mileage (km/L) Editor\n" +
-                "• Live 4-4-6 Guided Breathing & Meditation Countdown Ring\n" +
-                "• Play Store Privacy Policy, Terms & Data Safety Center\n" +
-                "• Responsive Single-Line UI & Day/Night Theme Switcher",
+            releaseNotes = "• Premium Emerald-Teal UI & Plus Jakarta Sans + Inter Typography\n" +
+                "• Fixed Recurring Task 100% Completion & Zero Loop Scheduling\n" +
+                "• Direct Focus Timer & Petrol Fuel Log in Home Quick Actions\n" +
+                "• Play Store Privacy Policy, Terms & Remote Update Center",
             downloadUrl = downloadUrl,
             isSimulatedPreview = true
         )
@@ -360,11 +360,11 @@ function doPost(e) {
 // Set forceUpdate: false for "Not Now / Update Now", or forceUpdate: true for Forced Update.
 function doGet(e) {
   var versionConfig = {
-    latestVersionCode: 2,
-    latestVersionName: "1.1.0",
+    latestVersionCode: 3,
+    latestVersionName: "1.2.0",
     forceUpdate: false,
-    releaseTitle: "Kutub v1.1.0 — Latest Release",
-    releaseNotes: "• Petrol Pump Fuel Draft & Editable Odometer Mileage (km/L)\n• Live 4-4-6 Meditation Countdown\n• Play Store Privacy Policy & Terms Center",
+    releaseTitle: "Kutub v1.2.0 — Premium UI & Task Fix",
+    releaseNotes: "• Premium Emerald-Teal UI, Custom Google Fonts & Obsidian Dark Mode\n• Fixed 50% Task Bug & Recurring Task Loop\n• Added Focus Mode & Petrol Fuel Log to Home Quick Actions",
     downloadUrl: "https://maulik-solanki.vercel.app"
   };
   return ContentService.createTextOutput(JSON.stringify(versionConfig))

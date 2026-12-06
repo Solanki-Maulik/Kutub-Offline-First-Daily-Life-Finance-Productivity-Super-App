@@ -855,11 +855,12 @@ class FinanceViewModel(private val repository: TransactionRepository, private va
         allTasks,
         taskStreak
     ) { tasks, streak ->
-        val total = tasks.size
-        val pending = tasks.count { it.status == "TODO" }
-        val doing = tasks.count { it.status == "DOING" }
+        val todayScope = TaskUtils.filterTasksForTodayView(tasks)
+        val total = todayScope.size
+        val pending = todayScope.count { it.status == "TODO" }
+        val doing = todayScope.count { it.status == "DOING" }
         val completed = tasks.count { it.status == "DONE" }
-        val completionRate = if (total > 0) ((completed.toDouble() / total) * 100).toInt() else 0
+        val (_, _, completionRate) = TaskUtils.computeTodayCompletionMetrics(tasks)
         val completedToday = tasks.count { it.status == "DONE" && TaskUtils.isToday(it.completedAt) }
         TaskStats(
             totalTasks = total,
@@ -1842,6 +1843,19 @@ class FinanceViewModel(private val repository: TransactionRepository, private va
                 if (createdTxId != null) {
                     repository.deleteById(createdTxId.toInt())
                     createdTxId = null
+                }
+                // Also remove any untouched auto-spawned future recurring occurrence to prevent duplicate clones
+                if (task.repeatFrequency != "NONE") {
+                    val futureClones = allTasks.value.filter {
+                        it.id != task.id &&
+                            it.title.equals(task.title, ignoreCase = true) &&
+                            it.status != "DONE" &&
+                            it.repeatFrequency == task.repeatFrequency &&
+                            TaskUtils.isFutureDate(it.dueDateTime, now)
+                    }
+                    futureClones.forEach { clone ->
+                        repository.deleteTaskById(clone.id)
+                    }
                 }
             }
 

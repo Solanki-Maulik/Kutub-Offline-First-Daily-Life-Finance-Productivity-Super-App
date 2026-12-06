@@ -67,9 +67,13 @@ fun DailyTasksScheduleCard(
         )
     }
 
-    // Prioritize today/active tasks first so newly added tasks are visible immediately
-    val sortedLiveTasks = remember(liveTasks) {
-        liveTasks?.sortedWith(
+    // Strictly scope Home's "Today's Tasks" to Today/Overdue/Undated/Completed-Today tasks
+    // so newly scheduled tomorrow recurring occurrences never pop up in an infinite loop!
+    val todayScopedTasks = remember(liveTasks) {
+        liveTasks?.let { com.example.utils.TaskUtils.filterTasksForTodayView(it) }
+    }
+    val sortedLiveTasks = remember(todayScopedTasks) {
+        todayScopedTasks?.sortedWith(
             compareBy<TaskItem> { it.status == "DONE" }
                 .thenBy { it.dueDateTime ?: Long.MAX_VALUE }
         )
@@ -80,11 +84,16 @@ fun DailyTasksScheduleCard(
         modifier = modifier
             .fillMaxWidth()
             .testTag("daily_tasks_schedule_card"),
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(22.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
+            val total = if (todayScopedTasks != null) todayScopedTasks.size else fallbackTasks.size
+            val done = if (todayScopedTasks != null) todayScopedTasks.count { it.status == "DONE" } else fallbackDoneMap.values.count { it }
+            val completionPct = if (total > 0) ((done.toDouble() / total) * 100.0).toInt().coerceIn(0, 100) else 0
+
             // Header Row
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -100,8 +109,8 @@ fun DailyTasksScheduleCard(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(38.dp)
-                            .clip(CircleShape)
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(13.dp))
                             .background(MaterialTheme.colorScheme.primaryContainer),
                         contentAlignment = Alignment.Center
                     ) {
@@ -119,10 +128,8 @@ fun DailyTasksScheduleCard(
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )
-                        val total = if (liveTasks != null) liveTasks.size else fallbackTasks.size
-                        val done = if (liveTasks != null) liveTasks.count { it.status == "DONE" } else fallbackDoneMap.values.count { it }
                         FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Text(
@@ -134,7 +141,7 @@ fun DailyTasksScheduleCard(
                             )
                             Surface(
                                 shape = RoundedCornerShape(8.dp),
-                                color = if (currentStreak > 0) Color(0xFFFFF3E0) else MaterialTheme.colorScheme.surfaceVariant,
+                                color = if (currentStreak > 0) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.surfaceVariant,
                                 modifier = Modifier.testTag("home_task_day_streak_badge")
                             ) {
                                 Row(
@@ -145,14 +152,14 @@ fun DailyTasksScheduleCard(
                                     Icon(
                                         Icons.Default.LocalFireDepartment,
                                         contentDescription = null,
-                                        tint = if (currentStreak > 0) Color(0xFFE65100) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        tint = if (currentStreak > 0) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.size(12.dp)
                                     )
                                     Text(
                                         "$currentStreak Day Streak",
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.Bold,
-                                        color = if (currentStreak > 0) Color(0xFFE65100) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        color = if (currentStreak > 0) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 1,
                                         softWrap = false
                                     )
@@ -161,6 +168,44 @@ fun DailyTasksScheduleCard(
                         }
                     }
                 }
+
+                // Crisp Percentage Pill (shows 100% when all today's tasks are completed!)
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = if (completionPct == 100 && total > 0) {
+                        MaterialTheme.colorScheme.primaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.surfaceVariant
+                    },
+                    modifier = Modifier.testTag("home_tasks_completion_pct_badge")
+                ) {
+                    Text(
+                        text = "$completionPct%",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = if (completionPct == 100 && total > 0) {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
+                    )
+                }
+            }
+
+            if (total > 0) {
+                Spacer(Modifier.height(10.dp))
+                LinearProgressIndicator(
+                    progress = { (completionPct / 100f).coerceIn(0f, 1f) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(5.dp)
+                        .clip(CircleShape),
+                    color = MaterialTheme.colorScheme.primary,
+                    trackColor = MaterialTheme.colorScheme.surfaceVariant
+                )
             }
 
             Spacer(Modifier.height(10.dp))
