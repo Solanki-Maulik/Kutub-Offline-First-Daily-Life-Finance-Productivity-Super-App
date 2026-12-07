@@ -9,7 +9,9 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -55,6 +57,27 @@ val primaryHubTabs = listOf(
 
 @Composable
 fun MainScreen(viewModel: FinanceViewModel) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val currentUserName by viewModel.userName.collectAsStateWithLifecycle()
+    val currentUserEmail by viewModel.userEmail.collectAsStateWithLifecycle()
+    var hasCompletedLegalGate by remember {
+        androidx.compose.runtime.mutableStateOf(
+            com.example.utils.AppUpdateAndLegalUtils.hasCompletedLegalAndAgeGate(context)
+        )
+    }
+
+    if (!hasCompletedLegalGate) {
+        com.example.ui.components.LegalAndAgeConsentGateScreen(
+            initialUserName = currentUserName,
+            initialUserEmail = currentUserEmail,
+            onConsentCompleted = { enteredName, enteredEmail ->
+                viewModel.updateUserProfile(enteredName, enteredEmail)
+                hasCompletedLegalGate = true
+            }
+        )
+        return
+    }
+
     val navController = rememberNavController()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
@@ -117,12 +140,15 @@ fun MainScreen(viewModel: FinanceViewModel) {
 
                 Scaffold(
                     containerColor = MaterialTheme.colorScheme.background,
+                    contentWindowInsets = WindowInsets(0, 0, 0, 0),
                     modifier = Modifier.weight(1f)
                 ) { innerPadding ->
                     EcosystemNavHost(
                         navController = navController,
                         viewModel = viewModel,
-                        modifier = Modifier.padding(innerPadding)
+                        modifier = Modifier
+                            .padding(innerPadding)
+                            .consumeWindowInsets(innerPadding)
                     )
                 }
             }
@@ -130,6 +156,7 @@ fun MainScreen(viewModel: FinanceViewModel) {
             // Standard Bottom Navigation Bar for handheld devices
             Scaffold(
                 containerColor = MaterialTheme.colorScheme.background,
+                contentWindowInsets = WindowInsets(0, 0, 0, 0),
                 bottomBar = {
                     if (showPrimaryNavigation) {
                         Column(modifier = Modifier.fillMaxWidth()) {
@@ -181,7 +208,9 @@ fun MainScreen(viewModel: FinanceViewModel) {
                 EcosystemNavHost(
                     navController = navController,
                     viewModel = viewModel,
-                    modifier = Modifier.padding(innerPadding)
+                    modifier = Modifier
+                        .padding(innerPadding)
+                        .consumeWindowInsets(innerPadding)
                 )
             }
         }
@@ -189,13 +218,31 @@ fun MainScreen(viewModel: FinanceViewModel) {
 }
 
 private fun navigateToHubTab(navController: NavHostController, currentRoute: String?, targetRoute: String) {
+    val startDestinationId = navController.graph.findStartDestination().id
+    if (targetRoute == Screen.Home.route) {
+        // Always return to Home cleanly even if Tasks/Notes/Money was opened via Quick Actions or saved state
+        val popped = navController.popBackStack(Screen.Home.route, inclusive = false)
+        if (!popped) {
+            navController.navigate(Screen.Home.route) {
+                popUpTo(startDestinationId) {
+                    inclusive = false
+                    saveState = false
+                }
+                launchSingleTop = true
+                restoreState = false
+            }
+        }
+        return
+    }
+
     if (currentRoute == targetRoute) return
+
     navController.navigate(targetRoute) {
-        popUpTo(navController.graph.findStartDestination().id) {
-            saveState = true
+        popUpTo(startDestinationId) {
+            saveState = false
         }
         launchSingleTop = true
-        restoreState = true
+        restoreState = false
     }
 }
 
@@ -250,7 +297,7 @@ private fun EcosystemNavHost(
         composable(Screen.Analytics.route) {
             AnalyticsScreen(viewModel = viewModel, navController = navController)
         }
-        composable("profile") { ProfileScreen(onBack = { navController.popBackStack() }) }
+        composable("profile") { ProfileScreen(viewModel = viewModel, onBack = { navController.popBackStack() }) }
         composable("goals") { BudgetsScreen(viewModel, navController, initialTab = 1) }
         composable("recurring") { BudgetsScreen(viewModel, navController, initialTab = 2) }
         composable("bills") { BudgetsScreen(viewModel, navController, initialTab = 3) }

@@ -76,6 +76,7 @@ class MainActivity : FragmentActivity() {
 
         setContent {
             val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
+            val themeColorPalette by viewModel.themeColorPalette.collectAsStateWithLifecycle()
             val appLockEnabled by viewModel.appLockEnabled.collectAsStateWithLifecycle()
             val isSessionLocked by viewModel.isSessionLocked.collectAsStateWithLifecycle()
             val appPin by viewModel.appPin.collectAsStateWithLifecycle()
@@ -114,7 +115,10 @@ class MainActivity : FragmentActivity() {
                 else -> isSystemInDarkTheme()
             }
 
-            MyApplicationTheme(darkTheme = darkTheme) {
+            MyApplicationTheme(
+                darkTheme = darkTheme,
+                themePaletteId = themeColorPalette
+            ) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()

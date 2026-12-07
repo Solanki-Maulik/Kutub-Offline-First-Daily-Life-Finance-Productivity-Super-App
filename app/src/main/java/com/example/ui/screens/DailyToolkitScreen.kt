@@ -698,6 +698,7 @@ private fun VehicleFuelTrackerSection(
     onShowMessage: (String) -> Unit
 ) {
     val accounts by viewModel.accounts.collectAsStateWithLifecycle()
+    val people by viewModel.people.collectAsStateWithLifecycle()
 
     var editingEntryId by remember { mutableStateOf<Long?>(null) }
     var vehicleName by remember { mutableStateOf("Honda Activa") }
@@ -707,6 +708,10 @@ private fun VehicleFuelTrackerSection(
     var pricePerLitreInput by remember { mutableStateOf("96") }
     var selectedAccount by remember(accounts) {
         mutableStateOf(accounts.firstOrNull()?.name ?: "Cash")
+    }
+    var paidByFriendMode by remember { mutableStateOf(false) }
+    var selectedFriendName by remember(people) {
+        mutableStateOf(people.firstOrNull()?.name ?: "")
     }
     var noteInput by remember { mutableStateOf("") }
     var alsoLogToMoneyLedger by remember { mutableStateOf(true) }
@@ -743,10 +748,25 @@ private fun VehicleFuelTrackerSection(
         val cost = totalCostInput.toDoubleOrNull() ?: 0.0
         val rate = (pricePerLitreInput.toDoubleOrNull() ?: 96.0).coerceAtLeast(1.0)
         val litres = if (cost > 0.0) cost / rate else 0.0
+        val cleanFriend = selectedFriendName.trim()
 
         if (cost <= 0.0) {
             onShowMessage("Please enter Fuel Paid (₹) amount first.")
             return
+        }
+        if (paidByFriendMode && cleanFriend.isEmpty()) {
+            onShowMessage("Please select or type your friend's name for Paid by Friend.")
+            return
+        }
+
+        if (paidByFriendMode && people.none { it.name.equals(cleanFriend, ignoreCase = true) }) {
+            viewModel.addPerson(cleanFriend, "", "Added from Fuel Fill-Up")
+        }
+
+        val effectiveAccount = if (paidByFriendMode) {
+            com.example.utils.AccountUtils.formatFriendAccountName(cleanFriend)
+        } else {
+            selectedAccount
         }
 
         val isEditing = editingEntryId != null
@@ -764,7 +784,7 @@ private fun VehicleFuelTrackerSection(
             litres = litres,
             totalCostInr = cost,
             pricePerLitre = rate,
-            account = selectedAccount,
+            account = effectiveAccount,
             dateMillis = existingEntry?.dateMillis ?: System.currentTimeMillis(),
             nextServiceKm = 0.0,
             isDraft = draftFlag && endOdo <= startOdo,
@@ -789,12 +809,13 @@ private fun VehicleFuelTrackerSection(
                 Transaction(
                     amount = cost,
                     isIncome = false,
-                    category = "Transport",
-                    account = selectedAccount,
-                    paymentMethod = selectedAccount,
+                    category = "Travel/Petrol",
+                    account = effectiveAccount,
+                    paymentMethod = if (paidByFriendMode) com.example.utils.AccountUtils.BY_FRIEND_PAYMENT_METHOD else selectedAccount,
                     note = buildString {
                         append("${updatedEntry.vehicleName} Fuel (${String.format(Locale.US, "%.2f", litres)}L")
                         if (startOdo > 0.0) append(", Odo ${startOdo.toInt()} km")
+                        if (paidByFriendMode) append(", Paid by $cleanFriend")
                         append(")")
                     },
                     timestamp = updatedEntry.dateMillis
@@ -808,6 +829,7 @@ private fun VehicleFuelTrackerSection(
                 "Updated Odometer! Calculated Mileage: ${String.format(Locale.US, "%.1f km/L", kml)}"
             }
             isEditing -> "Fuel entry updated!"
+            paidByFriendMode -> "Recorded ₹${cost.toInt()} petrol paid by $cleanFriend (₹0 deducted from your wallet)!"
             saveAsDraft -> "Saved as Draft! Tap 'Edit / Update Odo' after a few days when you check your odometer."
             else -> "Saved fuel fill-up for ${updatedEntry.vehicleName}!"
         }
@@ -1031,6 +1053,87 @@ private fun VehicleFuelTrackerSection(
                     }
                 }
 
+                // Payment Source: Wallet Account vs Paid by Friend (No Wallet Debit)
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        "Payment Source",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        accounts.forEach { acc ->
+                            FilterChip(
+                                selected = !paidByFriendMode && selectedAccount == acc.name,
+                                onClick = {
+                                    paidByFriendMode = false
+                                    selectedAccount = acc.name
+                                },
+                                label = { Text(acc.name, maxLines = 1) }
+                            )
+                        }
+                        FilterChip(
+                            selected = paidByFriendMode,
+                            onClick = { paidByFriendMode = true },
+                            leadingIcon = {
+                                Icon(Icons.Default.Person, contentDescription = null, modifier = Modifier.size(16.dp))
+                            },
+                            label = { Text("Paid by Friend (No Wallet Debit)", fontWeight = FontWeight.Bold, maxLines = 1) },
+                            modifier = Modifier.testTag("fuel_paid_by_friend_chip")
+                        )
+                    }
+
+                    if (paidByFriendMode) {
+                        Surface(
+                            color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    "Records petrol & mileage in history and under Friend's separate calculation — ₹0 deducted from your Cash/Bank wallet.",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                                )
+                                if (people.isNotEmpty()) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .horizontalScroll(rememberScrollState()),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        people.forEach { p ->
+                                            FilterChip(
+                                                selected = selectedFriendName.equals(p.name, ignoreCase = true),
+                                                onClick = { selectedFriendName = p.name },
+                                                label = { Text(p.name, maxLines = 1) }
+                                            )
+                                        }
+                                    }
+                                }
+                                OutlinedTextField(
+                                    value = selectedFriendName,
+                                    onValueChange = { selectedFriendName = it },
+                                    label = { Text("Friend / Person Name (e.g. Rahul)") },
+                                    singleLine = true,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("fuel_friend_name_input"),
+                                    shape = RoundedCornerShape(10.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+
                 if (editingEntryId == null) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -1040,8 +1143,13 @@ private fun VehicleFuelTrackerSection(
                             checked = alsoLogToMoneyLedger,
                             onCheckedChange = { alsoLogToMoneyLedger = it }
                         )
+                        val sourceLabel = if (paidByFriendMode) {
+                            "Friend: ${selectedFriendName.ifBlank { "Friend" }} • No Wallet Debit"
+                        } else {
+                            selectedAccount
+                        }
                         Text(
-                            "Also save ₹${totalCostInput.ifBlank { "0" }} as a Transport Expense in Money Ledger ($selectedAccount)",
+                            "Also save ₹${totalCostInput.ifBlank { "0" }} in Expense History ($sourceLabel)",
                             style = MaterialTheme.typography.bodySmall
                         )
                     }

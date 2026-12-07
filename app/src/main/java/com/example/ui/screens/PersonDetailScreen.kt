@@ -47,11 +47,18 @@ fun PersonDetailScreen(
     val allEntries by viewModel.udhaarEntries.collectAsStateWithLifecycle()
     val allRepayments by viewModel.udhaarRepayments.collectAsStateWithLifecycle()
     val accounts by viewModel.accounts.collectAsStateWithLifecycle()
+    val transactions by viewModel.transactions.collectAsStateWithLifecycle()
     val privacyMode by viewModel.privacyMode.collectAsStateWithLifecycle()
 
     val person = people.firstOrNull { it.id == personId }
     val entries = allEntries.filter { it.personId == personId }.sortedByDescending { it.date }
     val repayments = allRepayments.filter { it.personId == personId }
+    val personFriendSummary = remember(transactions, person) {
+        if (person == null) null
+        else com.example.utils.AccountUtils
+            .buildFriendRecordSummaries(transactions, listOf(person))
+            .firstOrNull { it.personName.equals(person.name.trim(), ignoreCase = true) }
+    }
 
     var showEditPersonDialog by remember { mutableStateOf(false) }
     var showDeletePersonDialog by remember { mutableStateOf(false) }
@@ -469,6 +476,109 @@ fun PersonDetailScreen(
                         Icon(Icons.Default.ArrowDownward, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
                         Text("- I Took (Borrowed)", fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+
+            // Separate "By Friend" Records for this Person (Petrol, Expense & Income — No Wallet Debit)
+            if (personFriendSummary != null && personFriendSummary.transactions.isNotEmpty()) {
+                item {
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("person_by_friend_records_card"),
+                        shape = RoundedCornerShape(20.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
+                        ),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f))
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        "By ${person.name} Records (Separate Calculation)",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.ExtraBold
+                                    )
+                                    Text(
+                                        "Recorded in Expense/Fuel history without deducting from your Cash/Bank wallet",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                                    )
+                                }
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = MaterialTheme.colorScheme.primaryContainer
+                                ) {
+                                    Text(
+                                        "Total: ${formatMoney(personFriendSummary.friendPaidExpenseTotal)}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                    )
+                                }
+                            }
+
+                            if (personFriendSummary.friendIncomeTotal > 0.0) {
+                                Text(
+                                    "Income via ${person.name}: ${formatMoney(personFriendSummary.friendIncomeTotal)} • Net: ${formatMoney(personFriendSummary.netFriendAmount)}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+
+                            personFriendSummary.transactions.forEach { tx ->
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = MaterialTheme.colorScheme.surface,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                tx.category + if (tx.subcategory.isNotBlank()) " (${tx.subcategory})" else "",
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                            if (tx.note.isNotBlank()) {
+                                                Text(
+                                                    tx.note,
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurface
+                                                )
+                                            }
+                                            Text(
+                                                "${FormatUtils.formatDate(tx.timestamp)} • No Wallet Debit",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                        Text(
+                                            (if (tx.isIncome) "+" else "") + formatMoney(tx.amount),
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = if (tx.isIncome) Color(0xFF2E7D32) else MaterialTheme.colorScheme.primary
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }

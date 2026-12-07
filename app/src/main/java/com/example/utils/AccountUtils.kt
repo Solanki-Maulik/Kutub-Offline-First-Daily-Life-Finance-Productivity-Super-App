@@ -6,9 +6,24 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.example.data.Account
 import com.example.data.AccountType
+import com.example.data.Person
 import com.example.data.Transaction
 import java.util.Locale
 import kotlin.math.abs
+
+/**
+ * Separate per-person summary of "By Friend / Person (No Wallet Debit/Credit)" records.
+ * These records are logged in Expense, Income, and Fuel history without debiting or crediting
+ * any Cash/Bank/UPI wallet account.
+ */
+data class PersonFriendRecordSummary(
+    val personName: String,
+    val personId: Long?,
+    val friendPaidExpenseTotal: Double,
+    val friendIncomeTotal: Double,
+    val netFriendAmount: Double,
+    val transactions: List<Transaction>
+)
 
 /**
  * Precomputed O(N) snapshot of all account balances, per-account transaction counts,
@@ -62,6 +77,84 @@ data class YearEndCloseResult(
 
 object AccountUtils {
 
+    const val FRIEND_ACCOUNT_PREFIX = "Friend: "
+    const val BY_FRIEND_PAYMENT_METHOD = "By Friend"
+
+    fun formatFriendAccountName(personName: String): String {
+        val clean = personName.trim().ifBlank { "Friend" }
+        return "$FRIEND_ACCOUNT_PREFIX$clean"
+    }
+
+    fun isFriendNonWalletTransaction(tx: Transaction): Boolean {
+        val acc = tx.account.trim()
+        val pm = tx.paymentMethod.trim()
+        return pm.equals(BY_FRIEND_PAYMENT_METHOD, ignoreCase = true) ||
+            acc.startsWith(FRIEND_ACCOUNT_PREFIX.trim(), ignoreCase = true) ||
+            acc.startsWith("By Friend", ignoreCase = true)
+    }
+
+    fun extractFriendName(tx: Transaction): String {
+        val acc = tx.account.trim()
+        if (acc.startsWith("Friend:", ignoreCase = true)) {
+            val extracted = acc.substringAfter(":").trim()
+            if (extracted.isNotEmpty()) return extracted
+        }
+        if (acc.startsWith("By Friend:", ignoreCase = true)) {
+            val extracted = acc.substringAfter(":").trim()
+            if (extracted.isNotEmpty()) return extracted
+        }
+        return "Friend"
+    }
+
+    /**
+     * Computes separate per-person calculations for all "By Friend (No Wallet Debit/Credit)" records.
+     */
+    fun buildFriendRecordSummaries(
+        transactions: List<Transaction>,
+        people: List<Person> = emptyList()
+    ): List<PersonFriendRecordSummary> {
+        val grouped = LinkedHashMap<String, MutableList<Transaction>>()
+        val displayNames = HashMap<String, String>()
+        val personIds = HashMap<String, Long>()
+
+        for (p in people) {
+            val key = p.name.trim().lowercase(Locale.US)
+            if (key.isNotEmpty()) {
+                displayNames[key] = p.name.trim()
+                personIds[key] = p.id
+            }
+        }
+
+        for (tx in transactions) {
+            if (!tx.amount.isFinite()) continue
+            if (!isFriendNonWalletTransaction(tx)) continue
+            val friendName = extractFriendName(tx)
+            val key = friendName.lowercase(Locale.US)
+            if (!displayNames.containsKey(key)) {
+                displayNames[key] = friendName
+            }
+            grouped.getOrPut(key) { ArrayList() }.add(tx)
+        }
+
+        return grouped.entries.map { (key, txList) ->
+            val sortedTxs = txList.sortedByDescending { it.timestamp }
+            val expenseTotal = FormatUtils.round2(
+                sortedTxs.filter { !it.isIncome }.sumOf { it.amount }
+            )
+            val incomeTotal = FormatUtils.round2(
+                sortedTxs.filter { it.isIncome }.sumOf { it.amount }
+            )
+            PersonFriendRecordSummary(
+                personName = displayNames[key] ?: key,
+                personId = personIds[key],
+                friendPaidExpenseTotal = expenseTotal,
+                friendIncomeTotal = incomeTotal,
+                netFriendAmount = FormatUtils.round2(expenseTotal - incomeTotal),
+                transactions = sortedTxs
+            )
+        }.sortedByDescending { it.friendPaidExpenseTotal + it.friendIncomeTotal }
+    }
+
     /**
      * Single source of truth for an individual account's balance:
      * Current balance = opening balance + income - expense (including transfers & adjustments).
@@ -71,6 +164,7 @@ object AccountUtils {
         var netFlow = 0.0
         for (tx in transactions) {
             if (!tx.amount.isFinite()) continue
+            if (isFriendNonWalletTransaction(tx)) continue
             if (tx.account.trim().lowercase(Locale.US) == targetKey) {
                 if (tx.isIncome) {
                     netFlow += tx.amount
@@ -86,6 +180,7 @@ object AccountUtils {
     /**
      * Computes all account balances and type totals in a single O(N) pass over [transactions].
      * Guarantees: totalBalance == sum of all individual account balances.
+     * Non-wallet "By Friend" transactions never debit or credit any wallet account.
      */
     fun buildAccountBalanceSnapshot(
         accounts: List<Account>,
@@ -100,6 +195,7 @@ object AccountUtils {
 
         for (tx in transactions) {
             if (!tx.amount.isFinite()) continue
+            if (isFriendNonWalletTransaction(tx)) continue
             val key = tx.account.trim().lowercase(Locale.US)
             val signed = if (tx.isIncome) tx.amount else -tx.amount
             if (knownKeys.contains(key)) {
@@ -192,7 +288,7 @@ object AccountUtils {
         val discrepancy = FormatUtils.round2(abs(sumIndividual - snapshot.totalBalance) + abs(sumTypes - snapshot.totalBalance))
         val knownKeys = accounts.mapTo(HashSet()) { it.name.trim().lowercase(Locale.US) }
         val orphanedIds = transactions
-            .filter { !knownKeys.contains(it.account.trim().lowercase(Locale.US)) }
+            .filter { !isFriendNonWalletTransaction(it) && !knownKeys.contains(it.account.trim().lowercase(Locale.US)) }
             .map { it.id }
 
         return BalanceReconciliationResult(
@@ -215,7 +311,7 @@ object AccountUtils {
     ): List<Transaction> {
         val knownKeys = accounts.mapTo(HashSet()) { it.name.trim().lowercase(Locale.US) }
         return transactions.map { tx ->
-            if (knownKeys.contains(tx.account.trim().lowercase(Locale.US))) {
+            if (isFriendNonWalletTransaction(tx) || knownKeys.contains(tx.account.trim().lowercase(Locale.US))) {
                 tx
             } else {
                 tx.copy(account = fallbackAccountName)

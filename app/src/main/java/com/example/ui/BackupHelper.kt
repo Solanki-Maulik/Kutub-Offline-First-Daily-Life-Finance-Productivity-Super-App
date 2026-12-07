@@ -62,7 +62,7 @@ object BackupHelper {
         return BackupPreviewSummary(
             schemaVersion = data.schemaVersion,
             exportedAt = data.exportedAt,
-            appName = data.appName.ifBlank { "RupeeStory" },
+            appName = data.appName.ifBlank { "Kutub" },
             transactionsCount = data.transactions.size,
             accountsCount = data.accounts.size,
             categoriesCount = data.categories.size,

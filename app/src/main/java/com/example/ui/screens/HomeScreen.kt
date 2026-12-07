@@ -1,6 +1,11 @@
 package com.example.ui.screens
 
 import android.content.Context
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -30,17 +35,18 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavController
+import com.example.data.Account
+import com.example.data.AccountType
+import com.example.data.Transaction
+import com.example.ui.components.*
 import com.example.ui.theme.HeroDarkEmeraldEnd
 import com.example.ui.theme.HeroDarkEmeraldMid
 import com.example.ui.theme.HeroDarkEmeraldStart
 import com.example.ui.theme.HeroEmeraldEnd
 import com.example.ui.theme.HeroEmeraldMid
 import com.example.ui.theme.HeroEmeraldStart
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.navigation.NavController
-import com.example.data.Account
-import com.example.data.Transaction
-import com.example.ui.components.*
 import com.example.utils.AccountUtils
 import com.example.utils.CategoryUtils
 import com.example.utils.FormatUtils
@@ -57,20 +63,7 @@ import java.util.Locale
 fun HomeScreen(viewModel: FinanceViewModel, navController: NavController) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("user_prefs", Context.MODE_PRIVATE) }
-    var userName by remember { mutableStateOf(FormatUtils.resolveUserDisplayName(prefs)) }
-
-    DisposableEffect(prefs) {
-        userName = FormatUtils.resolveUserDisplayName(prefs)
-        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { sp, key ->
-            if (key == "user_name") {
-                userName = FormatUtils.resolveUserDisplayName(sp)
-            }
-        }
-        prefs.registerOnSharedPreferenceChangeListener(listener)
-        onDispose {
-            prefs.unregisterOnSharedPreferenceChangeListener(listener)
-        }
-    }
+    val userName by viewModel.userName.collectAsStateWithLifecycle()
 
     val accounts by viewModel.accounts.collectAsStateWithLifecycle()
     val transactions by viewModel.transactions.collectAsStateWithLifecycle()
@@ -187,6 +180,9 @@ fun HomeScreen(viewModel: FinanceViewModel, navController: NavController) {
     var activeUpdateInfo by remember { mutableStateOf<com.example.utils.AppVersionUpdateInfo?>(null) }
     var showHomeGuideBanner by remember {
         mutableStateOf(!prefs.getBoolean("dismissed_home_quick_guide_v1", false))
+    }
+    var showAllAccountsInline by remember {
+        mutableStateOf(prefs.getBoolean("home_balance_show_all_accounts_inline", true))
     }
 
     val snackbarHostState = remember { SnackbarHostState() }
@@ -440,11 +436,11 @@ fun HomeScreen(viewModel: FinanceViewModel, navController: NavController) {
                             modifier = Modifier.size(18.dp)
                         )
                         AutoSizeSingleLineText(
-                            text = greeting,
+                            text = if (userName.isNotBlank()) "$greeting, $userName" else greeting,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface,
-                            minFontSizeSp = 11f,
+                            minFontSizeSp = 10.5f,
                             modifier = Modifier.weight(1f, fill = false)
                         )
                     }
@@ -594,8 +590,23 @@ fun HomeScreen(viewModel: FinanceViewModel, navController: NavController) {
                                         )
                                     }
                                 }
-                                TextButton(onClick = { navController.navigate("ai_assistant") }) {
-                                    Text("AI Hub", fontWeight = FontWeight.Bold, maxLines = 1)
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    TextButton(onClick = { navController.navigate("ai_assistant") }) {
+                                        Text("AI Hub", fontWeight = FontWeight.Bold, maxLines = 1)
+                                    }
+                                    IconButton(
+                                        onClick = { viewModel.setModuleEnabled("ai_assistant", false) },
+                                        modifier = Modifier
+                                            .size(32.dp)
+                                            .testTag("home_close_ai_card_btn")
+                                    ) {
+                                        Icon(
+                                            Icons.Default.Close,
+                                            contentDescription = "Close AI Tab",
+                                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
                                 }
                             }
 
@@ -780,15 +791,20 @@ fun HomeScreen(viewModel: FinanceViewModel, navController: NavController) {
                 }
             }
 
-            // 1. Hero Net Balance Card (Signature Emerald-Teal Gradient + Glassmorphic Cash/Bank Split)
+            // 1. Hero Net Balance Card (Signature Emerald-Teal Gradient + Direct Inline Account Breakdown + Full-Card Click)
             item {
                 val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.3f
+                val activePalette = com.example.ui.theme.LocalThemePalette.current
                 val heroGradient = if (isDarkTheme) {
-                    listOf(HeroDarkEmeraldStart, HeroDarkEmeraldMid, HeroDarkEmeraldEnd)
+                    activePalette.heroDarkStops
                 } else {
-                    listOf(HeroEmeraldStart, HeroEmeraldMid, HeroEmeraldEnd)
+                    activePalette.heroLightStops
                 }
                 Surface(
+                    onClick = {
+                        showAllAccountsInline = !showAllAccountsInline
+                        prefs.edit().putBoolean("home_balance_show_all_accounts_inline", showAllAccountsInline).apply()
+                    },
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("home_total_balance_card"),
@@ -846,21 +862,39 @@ fun HomeScreen(viewModel: FinanceViewModel, navController: NavController) {
                                         fontWeight = FontWeight.SemiBold,
                                         color = Color.White.copy(alpha = 0.9f)
                                     )
+                                    Icon(
+                                        if (showAllAccountsInline) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                                        contentDescription = "Toggle Inline Accounts",
+                                        tint = Color.White.copy(alpha = 0.75f),
+                                        modifier = Modifier.size(18.dp)
+                                    )
                                 }
 
                                 Surface(
+                                    onClick = { navController.navigate("accounts") },
                                     shape = RoundedCornerShape(999.dp),
                                     color = Color.White.copy(alpha = 0.16f),
                                     border = BorderStroke(0.75.dp, Color.White.copy(alpha = 0.24f)),
-                                    modifier = Modifier.clickable { navController.navigate("accounts") }
+                                    modifier = Modifier.testTag("home_manage_accounts_pill")
                                 ) {
-                                    Text(
-                                        "${accounts.size} ACCOUNTS",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color.White,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                                    )
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Text(
+                                            "${accounts.size} ACCOUNTS",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color.White
+                                        )
+                                        Icon(
+                                            Icons.Default.ChevronRight,
+                                            contentDescription = null,
+                                            tint = Color.White,
+                                            modifier = Modifier.size(13.dp)
+                                        )
+                                    }
                                 }
                             }
 
@@ -874,7 +908,7 @@ fun HomeScreen(viewModel: FinanceViewModel, navController: NavController) {
                                 minFontSizeSp = 18f
                             )
 
-                            Spacer(Modifier.height(16.dp))
+                            Spacer(Modifier.height(14.dp))
 
                             // Glassmorphic Cash in Hand & Bank Balance Split Row
                             Row(
@@ -883,12 +917,11 @@ fun HomeScreen(viewModel: FinanceViewModel, navController: NavController) {
                             ) {
                                 // Cash in Hand
                                 Surface(
+                                    onClick = { navController.navigate("accounts") },
                                     shape = RoundedCornerShape(18.dp),
                                     color = Color.White.copy(alpha = 0.14f),
                                     border = BorderStroke(0.75.dp, Color.White.copy(alpha = 0.20f)),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .clickable { navController.navigate("accounts") }
+                                    modifier = Modifier.weight(1f)
                                 ) {
                                     Row(
                                         modifier = Modifier.padding(horizontal = 11.dp, vertical = 10.dp),
@@ -929,12 +962,11 @@ fun HomeScreen(viewModel: FinanceViewModel, navController: NavController) {
 
                                 // Bank Balance
                                 Surface(
+                                    onClick = { navController.navigate("accounts") },
                                     shape = RoundedCornerShape(18.dp),
                                     color = Color.White.copy(alpha = 0.14f),
                                     border = BorderStroke(0.75.dp, Color.White.copy(alpha = 0.20f)),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .clickable { navController.navigate("accounts") }
+                                    modifier = Modifier.weight(1f)
                                 ) {
                                     Row(
                                         modifier = Modifier.padding(horizontal = 11.dp, vertical = 10.dp),
@@ -957,7 +989,7 @@ fun HomeScreen(viewModel: FinanceViewModel, navController: NavController) {
                                         }
                                         Column(modifier = Modifier.weight(1f)) {
                                             AutoSizeSingleLineText(
-                                                text = "Bank Balance",
+                                                text = "Bank & UPI",
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = Color.White.copy(alpha = 0.78f),
                                                 minFontSizeSp = 9f
@@ -969,6 +1001,84 @@ fun HomeScreen(viewModel: FinanceViewModel, navController: NavController) {
                                                 color = Color.White,
                                                 minFontSizeSp = 10f
                                             )
+                                        }
+                                    }
+                                }
+                            }
+
+                            // Inline All-Accounts Live Breakdown (Visible directly on Home without clicking "3 ACCOUNTS")
+                            AnimatedVisibility(
+                                visible = showAllAccountsInline && accounts.isNotEmpty(),
+                                enter = expandVertically() + fadeIn(),
+                                exit = shrinkVertically() + fadeOut()
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(top = 12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(7.dp)
+                                ) {
+                                    HorizontalDivider(
+                                        thickness = 0.5.dp,
+                                        color = Color.White.copy(alpha = 0.18f),
+                                        modifier = Modifier.padding(bottom = 2.dp)
+                                    )
+                                    accounts.forEach { acc ->
+                                        val accType = AccountType.fromId(acc.type)
+                                        val accBal = balanceSnapshot.getBalance(acc.name)
+                                        val accIcon = AccountUtils.getIconForName(acc.iconName, accType)
+                                        Surface(
+                                            onClick = { navController.navigate("accounts") },
+                                            shape = RoundedCornerShape(13.dp),
+                                            color = Color.White.copy(alpha = 0.10f),
+                                            border = BorderStroke(0.5.dp, Color.White.copy(alpha = 0.15f)),
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.SpaceBetween
+                                            ) {
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                                    modifier = Modifier.weight(1f)
+                                                ) {
+                                                    Icon(
+                                                        accIcon,
+                                                        contentDescription = null,
+                                                        tint = Color.White.copy(alpha = 0.9f),
+                                                        modifier = Modifier.size(15.dp)
+                                                    )
+                                                    AutoSizeSingleLineText(
+                                                        text = acc.name,
+                                                        style = MaterialTheme.typography.labelMedium,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        color = Color.White,
+                                                        minFontSizeSp = 10f
+                                                    )
+                                                    Surface(
+                                                        shape = RoundedCornerShape(6.dp),
+                                                        color = Color.White.copy(alpha = 0.14f)
+                                                    ) {
+                                                        Text(
+                                                            text = accType.displayName,
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            color = Color.White.copy(alpha = 0.85f),
+                                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
+                                                        )
+                                                    }
+                                                }
+                                                AutoSizeSingleLineText(
+                                                    text = formatMoney(accBal),
+                                                    style = MaterialTheme.typography.labelLarge,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = Color.White,
+                                                    minFontSizeSp = 10.5f
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -1188,25 +1298,76 @@ fun HomeScreen(viewModel: FinanceViewModel, navController: NavController) {
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            // Today's Spend
-                            Column(modifier = Modifier.weight(1f)) {
-                                AutoSizeSingleLineText("Today's Spend", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, minFontSizeSp = 9f)
-                                Spacer(Modifier.height(4.dp))
-                                AutoSizeSingleLineText(formatMoney(todaySpend), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error, minFontSizeSp = 11f)
+                            // Today's Spend Mini Tile
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Column(modifier = Modifier.padding(10.dp)) {
+                                    AutoSizeSingleLineText(
+                                        "Today's Spend",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        minFontSizeSp = 8.5f
+                                    )
+                                    Spacer(Modifier.height(4.dp))
+                                    AutoSizeSingleLineText(
+                                        formatMoney(todaySpend),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.error,
+                                        minFontSizeSp = 10.5f
+                                    )
+                                }
                             }
 
-                            // This Month Income
-                            Column(modifier = Modifier.weight(1f)) {
-                                AutoSizeSingleLineText("Month Income", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, minFontSizeSp = 9f)
-                                Spacer(Modifier.height(4.dp))
-                                AutoSizeSingleLineText(formatMoney(monthIncome), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color(0xFF2E7D32), minFontSizeSp = 11f)
+                            // This Month Income Mini Tile
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Column(modifier = Modifier.padding(10.dp)) {
+                                    AutoSizeSingleLineText(
+                                        "Month Income",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        minFontSizeSp = 8.5f
+                                    )
+                                    Spacer(Modifier.height(4.dp))
+                                    AutoSizeSingleLineText(
+                                        formatMoney(monthIncome),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        minFontSizeSp = 10.5f
+                                    )
+                                }
                             }
 
-                            // This Month Expense
-                            Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End) {
-                                AutoSizeSingleLineText("Month Expense", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, minFontSizeSp = 9f)
-                                Spacer(Modifier.height(4.dp))
-                                AutoSizeSingleLineText(formatMoney(monthExpense), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error, minFontSizeSp = 11f)
+                            // This Month Expense Mini Tile
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.40f),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Column(modifier = Modifier.padding(10.dp)) {
+                                    AutoSizeSingleLineText(
+                                        "Month Expense",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        minFontSizeSp = 8.5f
+                                    )
+                                    Spacer(Modifier.height(4.dp))
+                                    AutoSizeSingleLineText(
+                                        formatMoney(monthExpense),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.error,
+                                        minFontSizeSp = 10.5f
+                                    )
+                                }
                             }
                         }
 

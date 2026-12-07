@@ -82,12 +82,30 @@ val AppShapes = Shapes(
     extraLarge = RoundedCornerShape(28.dp)
 )
 
+val LocalThemePalette = androidx.compose.runtime.staticCompositionLocalOf { AppThemePalette.EMERALD }
+
 @Composable
 fun MyApplicationTheme(
     darkTheme: Boolean = androidx.compose.foundation.isSystemInDarkTheme(),
+    themePaletteId: String = "EMERALD",
     content: @Composable () -> Unit
 ) {
-    val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
+    val palette = AppThemePalette.fromId(themePaletteId)
+    val baseScheme = if (darkTheme) DarkColorScheme else LightColorScheme
+    val colorScheme = if (darkTheme) {
+        baseScheme.copy(
+            primary = palette.primaryDark,
+            primaryContainer = palette.primaryContainerDark,
+            onPrimaryContainer = palette.onPrimaryContainerDark
+        )
+    } else {
+        baseScheme.copy(
+            primary = palette.primaryLight,
+            primaryContainer = palette.primaryContainerLight,
+            onPrimaryContainer = palette.onPrimaryContainerLight
+        )
+    }
+
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {
@@ -101,10 +119,12 @@ fun MyApplicationTheme(
         }
     }
 
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = Typography,
-        shapes = AppShapes,
-        content = content
-    )
+    androidx.compose.runtime.CompositionLocalProvider(LocalThemePalette provides palette) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = Typography,
+            shapes = AppShapes,
+            content = content
+        )
+    }
 }

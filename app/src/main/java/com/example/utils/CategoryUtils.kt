@@ -78,6 +78,7 @@ object CategoryUtils {
     val paymentMethods = listOf(
         "Cash",
         "UPI",
+        "By Friend",
         "Net Banking",
         "Debit Card",
         "Credit Card",

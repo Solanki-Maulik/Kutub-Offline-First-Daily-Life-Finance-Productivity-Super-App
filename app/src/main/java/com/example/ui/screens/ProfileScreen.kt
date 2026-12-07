@@ -31,18 +31,22 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ProfileScreen(onBack: () -> Unit) {
+fun ProfileScreen(
+    viewModel: com.example.viewmodel.FinanceViewModel,
+    onBack: () -> Unit
+) {
     val context = LocalContext.current
-    val prefs = remember { context.getSharedPreferences("user_prefs", Context.MODE_PRIVATE) }
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
 
-    var name by remember { mutableStateOf(FormatUtils.resolveUserDisplayName(prefs)) }
-    var email by remember { mutableStateOf(prefs.getString("user_email", "Personal Account") ?: "Personal Account") }
+    val savedName by viewModel.userName.collectAsState()
+    val savedEmail by viewModel.userEmail.collectAsState()
+    val themeMode by viewModel.themeMode.collectAsState()
+    val themeColorPalette by viewModel.themeColorPalette.collectAsState()
 
     var isEditing by remember { mutableStateOf(false) }
-    var editName by remember { mutableStateOf(name) }
-    var editEmail by remember { mutableStateOf(email) }
+    var editName by remember(savedName) { mutableStateOf(savedName) }
+    var editEmail by remember(savedEmail) { mutableStateOf(savedEmail) }
 
     var hasNotifPerm by remember { mutableStateOf(NotificationHelper.hasNotificationPermission(context)) }
     val notifPermissionLauncher = rememberLauncherForActivityResult(
@@ -65,7 +69,7 @@ fun ProfileScreen(onBack: () -> Unit) {
         topBar = {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
-                title = { Text("My Profile", fontWeight = FontWeight.Bold) },
+                title = { Text("My Profile & Appearance", fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onBack, modifier = Modifier.testTag("profile_back_btn")) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -75,16 +79,10 @@ fun ProfileScreen(onBack: () -> Unit) {
                     if (isEditing) {
                         Button(
                             onClick = {
-                                val finalName = editName.trim().ifEmpty { FormatUtils.DEFAULT_USER_NAME_GUJARATI }
-                                name = finalName
-                                email = editEmail.trim()
-                                prefs.edit()
-                                    .putString("user_name", name)
-                                    .putString("user_email", email)
-                                    .apply()
+                                viewModel.updateUserProfile(editName, editEmail)
                                 isEditing = false
                                 coroutineScope.launch {
-                                    snackbarHostState.showSnackbar("Profile saved!")
+                                    snackbarHostState.showSnackbar("Profile name updated to \"${editName.trim().ifEmpty { FormatUtils.DEFAULT_USER_NAME_GUJARATI }}\"!")
                                 }
                             },
                             shape = RoundedCornerShape(12.dp),
@@ -116,9 +114,9 @@ fun ProfileScreen(onBack: () -> Unit) {
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("profile_user_card"),
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(22.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant)
             ) {
                 Column(
                     modifier = Modifier
@@ -126,6 +124,7 @@ fun ProfileScreen(onBack: () -> Unit) {
                         .padding(20.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
+                    val activeDisplayName = if (isEditing) editName.ifBlank { savedName } else savedName
                     Box(
                         modifier = Modifier
                             .size(80.dp)
@@ -133,7 +132,7 @@ fun ProfileScreen(onBack: () -> Unit) {
                             .background(MaterialTheme.colorScheme.primaryContainer),
                         contentAlignment = Alignment.Center
                     ) {
-                        val initial = if (name.isNotBlank()) name.first().uppercase() else "ક"
+                        val initial = if (activeDisplayName.isNotBlank()) activeDisplayName.trim().first().uppercase() else "ક"
                         Text(
                             initial,
                             style = MaterialTheme.typography.headlineLarge,
@@ -168,6 +167,10 @@ fun ProfileScreen(onBack: () -> Unit) {
                                 onClick = { editName = "Kutub" },
                                 label = { Text("Kutub") }
                             )
+                            AssistChip(
+                                onClick = { editName = "Maulik" },
+                                label = { Text("Maulik") }
+                            )
                         }
                         Spacer(modifier = Modifier.height(12.dp))
                         OutlinedTextField(
@@ -189,8 +192,8 @@ fun ProfileScreen(onBack: () -> Unit) {
                         ) {
                             OutlinedButton(
                                 onClick = {
-                                    editName = name
-                                    editEmail = email
+                                    editName = savedName
+                                    editEmail = savedEmail
                                     isEditing = false
                                 },
                                 modifier = Modifier.weight(1f),
@@ -200,16 +203,10 @@ fun ProfileScreen(onBack: () -> Unit) {
                             }
                             Button(
                                 onClick = {
-                                    val finalName = editName.trim().ifEmpty { FormatUtils.DEFAULT_USER_NAME_GUJARATI }
-                                    name = finalName
-                                    email = editEmail.trim()
-                                    prefs.edit()
-                                        .putString("user_name", name)
-                                        .putString("user_email", email)
-                                        .apply()
+                                    viewModel.updateUserProfile(editName, editEmail)
                                     isEditing = false
                                     coroutineScope.launch {
-                                        snackbarHostState.showSnackbar("Profile saved!")
+                                        snackbarHostState.showSnackbar("Profile saved! Updated everywhere.")
                                     }
                                 },
                                 modifier = Modifier
@@ -224,13 +221,13 @@ fun ProfileScreen(onBack: () -> Unit) {
                         }
                     } else {
                         Text(
-                            name,
+                            savedName,
                             style = MaterialTheme.typography.headlineSmall,
                             fontWeight = FontWeight.Bold
                         )
-                        if (email.isNotBlank()) {
+                        if (savedEmail.isNotBlank()) {
                             Text(
-                                email,
+                                savedEmail,
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -240,8 +237,8 @@ fun ProfileScreen(onBack: () -> Unit) {
 
                         Button(
                             onClick = {
-                                editName = name
-                                editEmail = email
+                                editName = savedName
+                                editEmail = savedEmail
                                 isEditing = true
                             },
                             modifier = Modifier
@@ -251,9 +248,59 @@ fun ProfileScreen(onBack: () -> Unit) {
                         ) {
                             Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Edit Profile")
+                            Text("Edit Profile Name")
                         }
                     }
+                }
+            }
+
+            // 1b. Day / Night Theme & Custom UI Color Palette Card
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("profile_theme_palette_card"),
+                shape = RoundedCornerShape(22.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(
+                            Icons.Default.Palette,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                "Theme & UI Color Customization",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                "Switch Day / Night mode and pick your favorite UI accent color",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    com.example.ui.components.QuickThemeSwitcherBar(
+                        currentThemeMode = themeMode,
+                        onSelectThemeMode = { mode -> viewModel.setThemeMode(mode) }
+                    )
+
+                    com.example.ui.components.ThemeColorPaletteSelector(
+                        currentPaletteId = themeColorPalette,
+                        onSelectPalette = { paletteId -> viewModel.setThemeColorPalette(paletteId) }
+                    )
                 }
             }
 
@@ -343,7 +390,19 @@ fun ProfileScreen(onBack: () -> Unit) {
                 }
             }
 
-            // 3. About Kutub Card (Simple, non-technical)
+            // 3. Legal, 18+ Age & Cyber Law Protection Card (Compact with Expandable Arrow)
+            var showProfileLegalDialog by remember { mutableStateOf(false) }
+            var expandProfileLegalDetails by remember { mutableStateOf(false) }
+            if (showProfileLegalDialog) {
+                com.example.ui.components.LegalAndPrivacyCenterDialog(
+                    initialTabIndex = 0,
+                    onDismiss = { showProfileLegalDialog = false },
+                    onShowMessage = { msg ->
+                        coroutineScope.launch { snackbarHostState.showSnackbar(msg) }
+                    }
+                )
+            }
+
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -359,6 +418,7 @@ fun ProfileScreen(onBack: () -> Unit) {
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Row(
+                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
@@ -367,29 +427,53 @@ fun ProfileScreen(onBack: () -> Unit) {
                             contentDescription = null,
                             tint = Color(0xFF2E7D32)
                         )
-                        Column {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                "About Kutub (કુતુબ)",
+                                "Privacy, Terms & 2026+ Law Shield",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                "Daily Money, Tasks, Schedule, Notes & Habits",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                com.example.utils.AppUpdateAndLegalUtils.getConsentAuditSummary(context),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        IconButton(
+                            onClick = { expandProfileLegalDetails = !expandProfileLegalDetails },
+                            modifier = Modifier.size(32.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (expandProfileLegalDetails) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                                contentDescription = "Show or hide legal details"
                             )
                         }
                     }
 
-                    HorizontalDivider()
-
-                    Text(
-                        "• Works 100% offline on your phone\n" +
-                        "• Your financial data, notes, and documents stay private on your device\n" +
-                        "• Supports PIN & Fingerprint lock and easy backup",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    androidx.compose.animation.AnimatedVisibility(visible = expandProfileLegalDetails) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            HorizontalDivider()
+                            Text(
+                                "• DPDP Act 2023 & Notified DPDP Rules (2025–2026) Compliant\n" +
+                                "• Bharatiya Nyaya Sanhita (BNS) 2024, BSA 2024 & IT Act 2000\n" +
+                                "• 18+ Competency to Contract (Indian Contract Act, 1872 Sec. 11)\n" +
+                                "• Non-Custodial Utility (RBI / SEBI 2024–2026 Safe Harbor & Future Digital India Act)",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            OutlinedButton(
+                                onClick = { showProfileLegalDialog = true },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("profile_open_legal_dialog_btn"),
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Icon(Icons.Default.Gavel, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Read Privacy Policy, Terms & Cyber Law")
+                            }
+                        }
+                    }
                 }
             }
         }

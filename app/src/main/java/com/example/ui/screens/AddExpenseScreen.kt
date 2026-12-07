@@ -57,6 +57,7 @@ fun AddExpenseScreen(
     val accounts by viewModel.accounts.collectAsStateWithLifecycle()
     val transactions by viewModel.transactions.collectAsStateWithLifecycle()
     val categories by viewModel.categories.collectAsStateWithLifecycle()
+    val people by viewModel.people.collectAsStateWithLifecycle()
     val defaultAccountPref by viewModel.defaultAccount.collectAsStateWithLifecycle()
 
     var transactionType by remember { mutableStateOf(TransactionType.EXPENSE) }
@@ -66,6 +67,8 @@ fun AddExpenseScreen(
     var selectedAccount by remember { mutableStateOf("") }
     var toAccount by remember { mutableStateOf("") }
     var paymentMethod by remember { mutableStateOf("UPI") }
+    var isByFriendMode by remember { mutableStateOf(false) }
+    var selectedFriendName by remember { mutableStateOf("") }
     var note by remember { mutableStateOf("") }
     var tags by remember { mutableStateOf("") }
     var photoUri by remember { mutableStateOf<String?>(null) }
@@ -126,13 +129,20 @@ fun AddExpenseScreen(
                     else -> TransactionType.EXPENSE
                 }
                 selectedAccount = tx.account
+                if (com.example.utils.AccountUtils.isFriendNonWalletTransaction(tx)) {
+                    isByFriendMode = true
+                    selectedFriendName = com.example.utils.AccountUtils.extractFriendName(tx)
+                    paymentMethod = com.example.utils.AccountUtils.BY_FRIEND_PAYMENT_METHOD
+                } else {
+                    isByFriendMode = false
+                    paymentMethod = if (tx.paymentMethod.isNotBlank()) tx.paymentMethod else "UPI"
+                }
                 if (tx.category == "Transfer" && tx.note.contains(" to ", ignoreCase = true)) {
                     val parsedTo = tx.note.substringAfterLast(" to ").trim()
                     if (parsedTo.isNotEmpty()) {
                         toAccount = parsedTo
                     }
                 }
-                paymentMethod = if (tx.paymentMethod.isNotBlank()) tx.paymentMethod else "UPI"
                 note = tx.note
                 tags = tx.tags
                 photoUri = tx.photoUri
@@ -201,6 +211,20 @@ fun AddExpenseScreen(
             }
         } else {
             val isIncome = transactionType == TransactionType.INCOME
+            val cleanFriend = selectedFriendName.trim()
+            if (isByFriendMode && cleanFriend.isNotEmpty() && people.none { it.name.equals(cleanFriend, ignoreCase = true) }) {
+                viewModel.addPerson(cleanFriend, "", "Added from By Friend transaction")
+            }
+            val finalAcc = if (isByFriendMode) {
+                com.example.utils.AccountUtils.formatFriendAccountName(cleanFriend)
+            } else {
+                selectedAccount
+            }
+            val finalMethod = if (isByFriendMode) {
+                com.example.utils.AccountUtils.BY_FRIEND_PAYMENT_METHOD
+            } else {
+                paymentMethod
+            }
             if (transactionId != -1) {
                 viewModel.updateTransaction(
                     id = transactionId,
@@ -208,8 +232,8 @@ fun AddExpenseScreen(
                     isIncome = isIncome,
                     category = selectedCategory,
                     subcategory = subcategory.trim(),
-                    account = selectedAccount,
-                    paymentMethod = paymentMethod,
+                    account = finalAcc,
+                    paymentMethod = finalMethod,
                     note = note.trim(),
                     tags = tags.trim(),
                     photoUri = photoUri,
@@ -221,8 +245,8 @@ fun AddExpenseScreen(
                     isIncome = isIncome,
                     category = selectedCategory,
                     subcategory = subcategory.trim(),
-                    account = selectedAccount,
-                    paymentMethod = paymentMethod,
+                    account = finalAcc,
+                    paymentMethod = finalMethod,
                     note = note.trim(),
                     tags = tags.trim(),
                     photoUri = photoUri,
@@ -252,7 +276,14 @@ fun AddExpenseScreen(
             categoryError = null
         }
 
-        if (selectedAccount.isBlank()) {
+        if (transactionType != TransactionType.TRANSFER && isByFriendMode) {
+            if (selectedFriendName.trim().isEmpty()) {
+                accountError = "Please select or enter a Friend / Person name"
+                hasError = true
+            } else {
+                accountError = null
+            }
+        } else if (selectedAccount.isBlank()) {
             accountError = "Please select an account"
             hasError = true
         } else {
@@ -275,7 +306,9 @@ fun AddExpenseScreen(
 
         pendingSaveAmount = parsedAmount
 
-        if (transactionType == TransactionType.EXPENSE || transactionType == TransactionType.TRANSFER) {
+        val shouldCheckWalletNegative = (transactionType == TransactionType.EXPENSE && !isByFriendMode) ||
+            transactionType == TransactionType.TRANSFER
+        if (shouldCheckWalletNegative) {
             val srcAcc = accounts.firstOrNull { it.name.equals(selectedAccount, ignoreCase = true) }
             val currentBal = if (srcAcc != null) {
                 com.example.utils.AccountUtils.calculateAccountBalance(srcAcc, transactions)
@@ -902,10 +935,10 @@ fun AddExpenseScreen(
                     }
                 }
 
-                // Account Selection
+                // Account Selection & "By Friend (No Wallet Debit)" Mode
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Text(
-                        if (transactionType == TransactionType.TRANSFER) "FROM ACCOUNT" else "ACCOUNT",
+                        if (transactionType == TransactionType.TRANSFER) "FROM ACCOUNT" else "ACCOUNT / BY FRIEND (NO WALLET DEBIT)",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontWeight = FontWeight.Bold
@@ -918,10 +951,14 @@ fun AddExpenseScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         accounts.forEach { acc ->
-                            val isSelected = selectedAccount == acc.name
+                            val isSelected = (!isByFriendMode || transactionType == TransactionType.TRANSFER) && selectedAccount == acc.name
                             FilterChip(
                                 selected = isSelected,
                                 onClick = {
+                                    isByFriendMode = false
+                                    if (paymentMethod == com.example.utils.AccountUtils.BY_FRIEND_PAYMENT_METHOD) {
+                                        paymentMethod = if (acc.name.contains("Cash", ignoreCase = true)) "Cash" else "UPI"
+                                    }
                                     selectedAccount = acc.name
                                     accountError = null
                                 },
@@ -930,7 +967,108 @@ fun AddExpenseScreen(
                                 modifier = Modifier.testTag("acc_chip_${acc.name}")
                             )
                         }
+
+                        if (transactionType != TransactionType.TRANSFER) {
+                            FilterChip(
+                                selected = isByFriendMode,
+                                onClick = {
+                                    isByFriendMode = true
+                                    paymentMethod = com.example.utils.AccountUtils.BY_FRIEND_PAYMENT_METHOD
+                                    if (selectedFriendName.isBlank() && people.isNotEmpty()) {
+                                        selectedFriendName = people.first().name
+                                    }
+                                    accountError = null
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        Icons.Default.Person,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                },
+                                label = {
+                                    Text(
+                                        "By Friend (No Wallet Debit)",
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                },
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.testTag("acc_chip_by_friend")
+                            )
+                        }
                     }
+
+                    if (transactionType != TransactionType.TRANSFER && isByFriendMode) {
+                        Spacer(Modifier.height(10.dp))
+                        Surface(
+                            color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f),
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Default.PersonAddAlt1,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Text(
+                                        "By Friend / Person (Separate Calculation • No Wallet Debit)",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                                    )
+                                }
+                                Text(
+                                    "Records this ${if (transactionType == TransactionType.INCOME) "income" else "expense"} in history & under the person's separate calculation without deducting or adding money to your Cash/Bank wallet.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                                )
+                                if (people.isNotEmpty()) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .horizontalScroll(rememberScrollState()),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        people.forEach { p ->
+                                            FilterChip(
+                                                selected = selectedFriendName.equals(p.name, ignoreCase = true),
+                                                onClick = {
+                                                    selectedFriendName = p.name
+                                                    accountError = null
+                                                },
+                                                label = { Text(p.name) },
+                                                shape = RoundedCornerShape(10.dp),
+                                                modifier = Modifier.testTag("friend_chip_${p.name}")
+                                            )
+                                        }
+                                    }
+                                }
+                                OutlinedTextField(
+                                    value = selectedFriendName,
+                                    onValueChange = {
+                                        selectedFriendName = it
+                                        accountError = null
+                                    },
+                                    label = { Text("Select or Type Friend / Person Name (e.g. Rahul)") },
+                                    singleLine = true,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("friend_person_name_input"),
+                                    shape = RoundedCornerShape(12.dp)
+                                )
+                            }
+                        }
+                    }
+
                     if (accountError != null) {
                         Text(accountError!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                     }
@@ -991,7 +1129,17 @@ fun AddExpenseScreen(
                             CategoryUtils.paymentMethods.forEach { method ->
                                 FilterChip(
                                     selected = paymentMethod == method,
-                                    onClick = { paymentMethod = method },
+                                    onClick = {
+                                        paymentMethod = method
+                                        if (method == com.example.utils.AccountUtils.BY_FRIEND_PAYMENT_METHOD) {
+                                            isByFriendMode = true
+                                            if (selectedFriendName.isBlank() && people.isNotEmpty()) {
+                                                selectedFriendName = people.first().name
+                                            }
+                                        } else {
+                                            isByFriendMode = false
+                                        }
+                                    },
                                     label = { Text(method) },
                                     shape = RoundedCornerShape(12.dp),
                                     modifier = Modifier.testTag("pm_chip_$method")

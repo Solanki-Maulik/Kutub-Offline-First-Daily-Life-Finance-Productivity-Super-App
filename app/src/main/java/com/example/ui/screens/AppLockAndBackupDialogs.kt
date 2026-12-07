@@ -103,7 +103,7 @@ fun AppLockScreen(
                 }
                 Spacer(Modifier.height(16.dp))
                 Text(
-                    text = "RupeeStory Locked",
+                    text = "Kutub Locked",
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold
                 )
@@ -270,7 +270,7 @@ fun AppLockScreen(
             }
 
             Text(
-                text = "Protected by RupeeStory On-Device App Lock",
+                text = "Protected by Kutub On-Device App Lock",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

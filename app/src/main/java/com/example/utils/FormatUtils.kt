@@ -40,7 +40,7 @@ object FormatUtils {
      */
     fun resolveUserDisplayName(prefs: SharedPreferences): String {
         val stored = prefs.getString("user_name", null)?.trim()
-        return if (stored.isNullOrEmpty() || stored.equals("Maulik", ignoreCase = true)) {
+        return if (stored.isNullOrEmpty()) {
             prefs.edit().putString("user_name", DEFAULT_USER_NAME_GUJARATI).apply()
             DEFAULT_USER_NAME_GUJARATI
         } else {

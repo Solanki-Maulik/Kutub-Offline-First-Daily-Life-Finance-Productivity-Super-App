@@ -245,7 +245,11 @@ object TransactionPaginationUtils {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HistoryScreen(viewModel: FinanceViewModel, navController: NavController) {
+fun HistoryScreen(
+    viewModel: FinanceViewModel,
+    navController: NavController,
+    isEmbeddedInMoneyHub: Boolean = false
+) {
     val transactions by viewModel.transactions.collectAsStateWithLifecycle()
     val accounts by viewModel.accounts.collectAsStateWithLifecycle()
     val categories by viewModel.categories.collectAsStateWithLifecycle()
@@ -598,9 +602,11 @@ fun HistoryScreen(viewModel: FinanceViewModel, navController: NavController) {
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = if (isEmbeddedInMoneyHub) WindowInsets(0, 0, 0, 0) else ScaffoldDefaults.contentWindowInsets,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
+                windowInsets = if (isEmbeddedInMoneyHub) WindowInsets(0, 0, 0, 0) else TopAppBarDefaults.windowInsets,
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
                 title = {
                     Column {

@@ -219,17 +219,67 @@ class ExampleRobolectricTest {
 
         // Verify AppUpdateAndLegalUtils remote update JSON parser (Optional "Not Now" vs Forced Update) & Legal docs
         val optionalUpdate = com.example.utils.AppUpdateAndLegalUtils.parseUpdateJsonPayload(
-            """{"latestVersionCode":4,"latestVersionName":"1.3.0","forceUpdate":false,"releaseTitle":"Kutub v1.3.0","releaseNotes":"New features","downloadUrl":"https://maulik-solanki.vercel.app"}"""
+            """{"latestVersionCode":5,"latestVersionName":"1.4.0","forceUpdate":false,"releaseTitle":"Kutub v1.4.0","releaseNotes":"New features","downloadUrl":"https://maulik-solanki.vercel.app"}"""
         )
         assertTrue(optionalUpdate != null && optionalUpdate.isUpdateAvailable && !optionalUpdate.forceUpdate)
-        assertEquals("1.3.0", optionalUpdate?.latestVersionName)
+        assertEquals("1.4.0", optionalUpdate?.latestVersionName)
 
         val forcedUpdate = com.example.utils.AppUpdateAndLegalUtils.parseUpdateJsonPayload(
-            """{"latestVersionCode":5,"latestVersionName":"1.4.0","forceUpdate":true,"releaseTitle":"Critical Update"}"""
+            """{"latestVersionCode":6,"latestVersionName":"1.5.0","forceUpdate":true,"releaseTitle":"Critical Update"}"""
         )
         assertTrue(forcedUpdate != null && forcedUpdate.isUpdateAvailable && forcedUpdate.forceUpdate)
         assertTrue(com.example.utils.AppUpdateAndLegalUtils.PRIVACY_POLICY_SECTIONS.size >= 5)
+        assertTrue(com.example.utils.AppUpdateAndLegalUtils.PRIVACY_POLICY_SECTIONS.any { it.badge.contains("DPDP") && it.body.contains("2025–2026") })
         assertTrue(com.example.utils.AppUpdateAndLegalUtils.TERMS_AND_CONDITIONS_SECTIONS.size >= 5)
+        assertTrue(com.example.utils.AppUpdateAndLegalUtils.TERMS_AND_CONDITIONS_SECTIONS.any { it.title.contains("18+") && it.body.contains("Indian Contract Act") })
+        assertTrue(com.example.utils.AppUpdateAndLegalUtils.TERMS_AND_CONDITIONS_SECTIONS.any { it.badge.contains("BNS 2024") })
+        assertTrue(com.example.utils.AppUpdateAndLegalUtils.TERMS_AND_CONDITIONS_SECTIONS.any { it.badge.contains("2026+ Future Laws") && it.body.contains("Digital India Act") })
         assertTrue(com.example.utils.AppUpdateAndLegalUtils.PLAY_STORE_COMPLIANCE_SECTIONS.size >= 3)
+
+        // Verify "By Friend (No Wallet Debit)" ₹200 petrol does NOT deduct from wallet balance and computes separate per-person summary
+        val cashAcc = com.example.data.Account(name = "Cash in Hand", type = "CASH", balance = 5000.0)
+        val bankAcc = com.example.data.Account(name = "Bank Account", type = "BANK", balance = 10000.0)
+        val tx1 = com.example.data.Transaction(
+            id = 1,
+            amount = 300.0,
+            isIncome = false,
+            category = "Food",
+            account = "Cash in Hand",
+            paymentMethod = "Cash",
+            note = "Lunch",
+            timestamp = now
+        )
+        val friendPetrolTx = com.example.data.Transaction(
+            id = 999,
+            amount = 200.0,
+            isIncome = false,
+            category = "Travel/Petrol",
+            account = com.example.utils.AccountUtils.formatFriendAccountName("Rahul"),
+            paymentMethod = com.example.utils.AccountUtils.BY_FRIEND_PAYMENT_METHOD,
+            note = "Honda Activa Fuel (2.08L, Paid by Rahul)",
+            timestamp = now
+        )
+        val snapshotWithFriendTx = com.example.utils.AccountUtils.buildAccountBalanceSnapshot(
+            accounts = listOf(cashAcc, bankAcc),
+            transactions = listOf(tx1, friendPetrolTx)
+        )
+        // Wallet total balance must remain identical (14700.0) and orphaned count must remain 0
+        assertEquals(14700.0, snapshotWithFriendTx.totalBalance, 0.01)
+        assertEquals(0, snapshotWithFriendTx.orphanedTransactionCount)
+        assertTrue(com.example.utils.AccountUtils.reconcileBalances(listOf(cashAcc, bankAcc), listOf(tx1, friendPetrolTx)).isReconciled)
+
+        val friendSummaries = com.example.utils.AccountUtils.buildFriendRecordSummaries(
+            transactions = listOf(tx1, friendPetrolTx),
+            people = listOf(com.example.data.Person(id = 7L, name = "Rahul"))
+        )
+        assertEquals(1, friendSummaries.size)
+        assertEquals("Rahul", friendSummaries.first().personName)
+        assertEquals(200.0, friendSummaries.first().friendPaidExpenseTotal, 0.01)
+
+        // Verify UI Color Accent Palettes resolve properly
+        assertEquals(com.example.ui.theme.AppThemePalette.OCEAN, com.example.ui.theme.AppThemePalette.fromId("OCEAN"))
+        assertEquals(com.example.ui.theme.AppThemePalette.ROYAL, com.example.ui.theme.AppThemePalette.fromId("ROYAL"))
+        assertEquals(com.example.ui.theme.AppThemePalette.CRIMSON, com.example.ui.theme.AppThemePalette.fromId("CRIMSON"))
+        assertEquals(com.example.ui.theme.AppThemePalette.AMBER, com.example.ui.theme.AppThemePalette.fromId("AMBER"))
     }
 }

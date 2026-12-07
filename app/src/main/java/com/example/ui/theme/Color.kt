@@ -84,3 +84,96 @@ val HeroEmeraldEnd = Color(0xFF149E84)
 val HeroDarkEmeraldStart = Color(0xFF082E28)
 val HeroDarkEmeraldMid = Color(0xFF0C4A3F)
 val HeroDarkEmeraldEnd = Color(0xFF0F6B5A)
+
+/**
+ * Custom UI Color Accent Palettes selectable by the user alongside Day/Night/System mode.
+ */
+enum class AppThemePalette(
+    val id: String,
+    val displayName: String,
+    val swatchColor: Color,
+    val primaryLight: Color,
+    val primaryContainerLight: Color,
+    val onPrimaryContainerLight: Color,
+    val primaryDark: Color,
+    val primaryContainerDark: Color,
+    val onPrimaryContainerDark: Color,
+    val heroLightStops: List<Color>,
+    val heroDarkStops: List<Color>
+) {
+    EMERALD(
+        id = "EMERALD",
+        displayName = "Emerald Teal",
+        swatchColor = Color(0xFF0D7A67),
+        primaryLight = Color(0xFF0D7A67),
+        primaryContainerLight = Color(0xFFD6F5EC),
+        onPrimaryContainerLight = Color(0xFF03382E),
+        primaryDark = Color(0xFF34D399),
+        primaryContainerDark = Color(0xFF0C3F35),
+        onPrimaryContainerDark = Color(0xFFA7F3D0),
+        heroLightStops = listOf(Color(0xFF07443A), Color(0xFF0D7A67), Color(0xFF149E84)),
+        heroDarkStops = listOf(Color(0xFF082E28), Color(0xFF0C4A3F), Color(0xFF0F6B5A))
+    ),
+    OCEAN(
+        id = "OCEAN",
+        displayName = "Ocean Blue",
+        swatchColor = Color(0xFF1D4ED8),
+        primaryLight = Color(0xFF1D4ED8),
+        primaryContainerLight = Color(0xFFDBEAFE),
+        onPrimaryContainerLight = Color(0xFF1E3A8A),
+        primaryDark = Color(0xFF60A5FA),
+        primaryContainerDark = Color(0xFF172E5C),
+        onPrimaryContainerDark = Color(0xFFDBEAFE),
+        heroLightStops = listOf(Color(0xFF0F296B), Color(0xFF1D4ED8), Color(0xFF2563EB)),
+        heroDarkStops = listOf(Color(0xFF0C1D4A), Color(0xFF153275), Color(0xFF1D4ED8))
+    ),
+    ROYAL(
+        id = "ROYAL",
+        displayName = "Royal Indigo",
+        swatchColor = Color(0xFF6D28D9),
+        primaryLight = Color(0xFF6D28D9),
+        primaryContainerLight = Color(0xFFEDE9FE),
+        onPrimaryContainerLight = Color(0xFF3B0764),
+        primaryDark = Color(0xFFA78BFA),
+        primaryContainerDark = Color(0xFF2E165B),
+        onPrimaryContainerDark = Color(0xFFEDE9FE),
+        heroLightStops = listOf(Color(0xFF3B0764), Color(0xFF6D28D9), Color(0xFF7C3AED)),
+        heroDarkStops = listOf(Color(0xFF240946), Color(0xFF3B1370), Color(0xFF5B21B6))
+    ),
+    CRIMSON(
+        id = "CRIMSON",
+        displayName = "Crimson Rose",
+        swatchColor = Color(0xFFBE123C),
+        primaryLight = Color(0xFFBE123C),
+        primaryContainerLight = Color(0xFFFFE4E6),
+        onPrimaryContainerLight = Color(0xFF4C0519),
+        primaryDark = Color(0xFFFB7185),
+        primaryContainerDark = Color(0xFF541124),
+        onPrimaryContainerDark = Color(0xFFFFE4E6),
+        heroLightStops = listOf(Color(0xFF690822), Color(0xFFBE123C), Color(0xFFE11D48)),
+        heroDarkStops = listOf(Color(0xFF3D0716), Color(0xFF690E27), Color(0xFF9F1239))
+    ),
+    AMBER(
+        id = "AMBER",
+        displayName = "Sunset Gold",
+        swatchColor = Color(0xFFB45309),
+        primaryLight = Color(0xFFB45309),
+        primaryContainerLight = Color(0xFFFEF3C7),
+        onPrimaryContainerLight = Color(0xFF451A03),
+        primaryDark = Color(0xFFFBBF24),
+        primaryContainerDark = Color(0xFF4A2506),
+        onPrimaryContainerDark = Color(0xFFFEF3C7),
+        heroLightStops = listOf(Color(0xFF6B2E04), Color(0xFFB45309), Color(0xFFD97706)),
+        heroDarkStops = listOf(Color(0xFF3D1A03), Color(0xFF6B2E04), Color(0xFF92400E))
+    );
+
+    companion object {
+        fun fromId(id: String?): AppThemePalette =
+            entries.firstOrNull { it.id.equals(id, ignoreCase = true) } ?: EMERALD
+    }
+}
+
+fun resolveHeroGradientStops(paletteId: String?, isDark: Boolean): List<Color> {
+    val palette = AppThemePalette.fromId(paletteId)
+    return if (isDark) palette.heroDarkStops else palette.heroLightStops
+}

@@ -38,10 +38,13 @@ fun QuickAddBottomSheet(
 ) {
     val accounts by viewModel.accounts.collectAsStateWithLifecycle()
     val categories by viewModel.categories.collectAsStateWithLifecycle()
+    val people by viewModel.people.collectAsStateWithLifecycle()
 
     var amount by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf(if (initialIsIncome) "Salary" else "Chai/Snacks") }
     var selectedAccount by remember { mutableStateOf(accounts.firstOrNull()?.name ?: "Cash in Hand") }
+    var isByFriendMode by remember { mutableStateOf(false) }
+    var selectedFriendName by remember { mutableStateOf(people.firstOrNull()?.name ?: "") }
     var isIncome by remember { mutableStateOf(initialIsIncome) }
     var note by remember { mutableStateOf("") }
     var errorMessage by remember { mutableStateOf<String?>(null) }
@@ -52,22 +55,44 @@ fun QuickAddBottomSheet(
         }
     }
 
+    LaunchedEffect(people) {
+        if (selectedFriendName.isBlank() && people.isNotEmpty()) {
+            selectedFriendName = people.first().name
+        }
+    }
+
     val performQuickSave = {
         val parsed = amount.toDoubleOrNull()
+        val cleanFriend = selectedFriendName.trim()
         if (parsed == null || parsed <= 0) {
             errorMessage = "Please enter a valid amount greater than 0"
+        } else if (isByFriendMode && cleanFriend.isEmpty()) {
+            errorMessage = "Please select or enter a Friend / Person name"
         } else {
-            val paymentMethod = if (selectedAccount.contains("Cash", ignoreCase = true)) "Cash" else "UPI"
+            if (isByFriendMode && people.none { it.name.equals(cleanFriend, ignoreCase = true) }) {
+                viewModel.addPerson(cleanFriend, "", "Added from By Friend record")
+            }
+            val finalAccount = if (isByFriendMode) {
+                com.example.utils.AccountUtils.formatFriendAccountName(cleanFriend)
+            } else {
+                selectedAccount
+            }
+            val paymentMethod = when {
+                isByFriendMode -> com.example.utils.AccountUtils.BY_FRIEND_PAYMENT_METHOD
+                selectedAccount.contains("Cash", ignoreCase = true) -> "Cash"
+                else -> "UPI"
+            }
             viewModel.addTransaction(
                 amount = parsed,
                 isIncome = isIncome,
                 category = selectedCategory,
-                account = selectedAccount,
+                account = finalAccount,
                 note = note,
                 timestamp = System.currentTimeMillis(),
                 paymentMethod = paymentMethod
             )
-            onSuccess("Added ${if (isIncome) "+" else "-"}${FormatUtils.formatInr(parsed)} ($selectedCategory)")
+            val suffix = if (isByFriendMode) " • By Friend ($cleanFriend, No Wallet Debit)" else ""
+            onSuccess("Added ${if (isIncome) "+" else "-"}${FormatUtils.formatInr(parsed)} ($selectedCategory)$suffix")
             onDismiss()
         }
     }
@@ -234,20 +259,95 @@ fun QuickAddBottomSheet(
                 }
             }
 
-            // Account selection row
-            if (accounts.size > 1) {
-                Text("Account", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+            // Payment Source: My Wallet vs By Friend / Person (No Wallet Debit)
+            Text(
+                "Payment Source",
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                accounts.forEach { acc ->
+                    FilterChip(
+                        selected = !isByFriendMode && selectedAccount == acc.name,
+                        onClick = {
+                            isByFriendMode = false
+                            selectedAccount = acc.name
+                            errorMessage = null
+                        },
+                        label = { Text(acc.name) },
+                        shape = RoundedCornerShape(12.dp)
+                    )
+                }
+                FilterChip(
+                    selected = isByFriendMode,
+                    onClick = {
+                        isByFriendMode = true
+                        errorMessage = null
+                    },
+                    leadingIcon = {
+                        Icon(
+                            Icons.Default.Person,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    },
+                    label = { Text("By Friend (No Wallet Debit)", fontWeight = FontWeight.Bold) },
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.testTag("quick_by_friend_chip")
+                )
+            }
+
+            if (isByFriendMode) {
+                Surface(
+                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    accounts.forEach { acc ->
-                        FilterChip(
-                            selected = selectedAccount == acc.name,
-                            onClick = { selectedAccount = acc.name },
-                            label = { Text(acc.name) },
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            "Records ${if (isIncome) "income" else "expense"} separately under Friend's calculation — ₹0 deducted from your Cash/Bank wallet.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer
+                        )
+                        if (people.isNotEmpty()) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                people.forEach { p ->
+                                    FilterChip(
+                                        selected = selectedFriendName.equals(p.name, ignoreCase = true),
+                                        onClick = {
+                                            selectedFriendName = p.name
+                                            errorMessage = null
+                                        },
+                                        label = { Text(p.name) },
+                                        shape = RoundedCornerShape(10.dp)
+                                    )
+                                }
+                            }
+                        }
+                        OutlinedTextField(
+                            value = selectedFriendName,
+                            onValueChange = {
+                                selectedFriendName = it
+                                errorMessage = null
+                            },
+                            label = { Text("Friend / Person Name (e.g. Rahul)") },
+                            singleLine = true,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("quick_friend_name_input"),
                             shape = RoundedCornerShape(12.dp)
                         )
                     }

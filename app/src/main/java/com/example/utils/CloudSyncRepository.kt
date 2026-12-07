@@ -127,7 +127,7 @@ class CloudSyncRepository(
                 val updatePayload = mapOf(
                     "deviceName" to deviceName.take(100).ifBlank { "Android Device" },
                     "schemaVersion" to 2L,
-                    "summaryText" to summaryText.take(500).ifBlank { "RupeeStory Cloud Backup" },
+                    "summaryText" to summaryText.take(500).ifBlank { "Kutub Cloud Backup" },
                     "transactionCount" to transactionCount.toLong().coerceAtLeast(0L),
                     "totalItemsCount" to totalItemsCount.toLong().coerceAtLeast(0L),
                     "backupPayload" to backupPayload,
@@ -139,7 +139,7 @@ class CloudSyncRepository(
                     "userId" to uid,
                     "deviceName" to deviceName.take(100).ifBlank { "Android Device" },
                     "schemaVersion" to 2L,
-                    "summaryText" to summaryText.take(500).ifBlank { "RupeeStory Cloud Backup" },
+                    "summaryText" to summaryText.take(500).ifBlank { "Kutub Cloud Backup" },
                     "transactionCount" to transactionCount.toLong().coerceAtLeast(0L),
                     "totalItemsCount" to totalItemsCount.toLong().coerceAtLeast(0L),
                     "backupPayload" to backupPayload,

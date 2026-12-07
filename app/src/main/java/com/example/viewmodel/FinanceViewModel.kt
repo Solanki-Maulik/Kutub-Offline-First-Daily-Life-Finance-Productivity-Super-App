@@ -48,6 +48,21 @@ class FinanceViewModel(private val repository: TransactionRepository, private va
     )
     val themeMode: StateFlow<String> = _themeMode.asStateFlow()
 
+    private val _themeColorPalette = MutableStateFlow(
+        prefs.getString("theme_color_palette", userPrefs.getString("theme_color_palette", "EMERALD") ?: "EMERALD") ?: "EMERALD"
+    )
+    val themeColorPalette: StateFlow<String> = _themeColorPalette.asStateFlow()
+
+    private val _userName = MutableStateFlow(
+        com.example.utils.FormatUtils.resolveUserDisplayName(userPrefs)
+    )
+    val userName: StateFlow<String> = _userName.asStateFlow()
+
+    private val _userEmail = MutableStateFlow(
+        userPrefs.getString("user_email", "Personal Account") ?: "Personal Account"
+    )
+    val userEmail: StateFlow<String> = _userEmail.asStateFlow()
+
     private val _defaultAccount = MutableStateFlow(prefs.getString("default_account", "Cash in Hand") ?: "Cash in Hand")
     val defaultAccount: StateFlow<String> = _defaultAccount.asStateFlow()
 
@@ -153,6 +168,32 @@ class FinanceViewModel(private val repository: TransactionRepository, private va
         _themeMode.value = mode
         prefs.edit().putString("theme_mode", mode).apply()
         userPrefs.edit().putString("theme_mode", mode).apply()
+    }
+
+    fun setThemeColorPalette(paletteId: String) {
+        _themeColorPalette.value = paletteId
+        prefs.edit().putString("theme_color_palette", paletteId).apply()
+        userPrefs.edit().putString("theme_color_palette", paletteId).apply()
+    }
+
+    fun updateUserProfile(newName: String, newEmail: String) {
+        val cleanedName = newName.trim().ifEmpty { com.example.utils.FormatUtils.DEFAULT_USER_NAME_GUJARATI }
+        val cleanedEmail = newEmail.trim()
+        _userName.value = cleanedName
+        _userEmail.value = cleanedEmail
+        userPrefs.edit()
+            .putString("user_name", cleanedName)
+            .putString("user_email", cleanedEmail)
+            .commit()
+        prefs.edit()
+            .putString("user_name", cleanedName)
+            .putString("user_email", cleanedEmail)
+            .apply()
+    }
+
+    fun refreshUserProfileFromPrefs() {
+        _userName.value = com.example.utils.FormatUtils.resolveUserDisplayName(userPrefs)
+        _userEmail.value = userPrefs.getString("user_email", "Personal Account") ?: "Personal Account"
     }
 
     fun setDefaultAccount(accountName: String) {
@@ -379,7 +420,7 @@ class FinanceViewModel(private val repository: TransactionRepository, private va
             userSettings = settingsMap,
             schemaVersion = 2,
             exportedAt = System.currentTimeMillis(),
-            appName = "RupeeStory"
+            appName = "Kutub"
         )
     }
 

@@ -68,9 +68,11 @@ fun SettingsScreen(navController: NavController, viewModel: FinanceViewModel) {
     val enabledModules by viewModel.enabledModules.collectAsStateWithLifecycle()
     val currencyCode by viewModel.currencyCode.collectAsStateWithLifecycle()
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
+    val themeColorPalette by viewModel.themeColorPalette.collectAsStateWithLifecycle()
     val defaultAccount by viewModel.defaultAccount.collectAsStateWithLifecycle()
     val weekStartDay by viewModel.weekStartDay.collectAsStateWithLifecycle()
     val accounts by viewModel.accounts.collectAsStateWithLifecycle()
+    val userName by viewModel.userName.collectAsStateWithLifecycle()
 
     // Notification preferences
     val notifDailyExpense by viewModel.notifDailyExpense.collectAsStateWithLifecycle()
@@ -297,7 +299,7 @@ fun SettingsScreen(navController: NavController, viewModel: FinanceViewModel) {
             onDismiss = { showResetDataDialog = false },
             onExportBackupFirst = {
                 showResetDataDialog = false
-                exportBackupLauncher.launch("rupeestory_backup_${System.currentTimeMillis()}.json")
+                exportBackupLauncher.launch("kutub_backup_${System.currentTimeMillis()}.json")
             },
             onConfirmFinalReset = {
                 showResetDataDialog = false
@@ -450,7 +452,7 @@ fun SettingsScreen(navController: NavController, viewModel: FinanceViewModel) {
                                 Spacer(Modifier.width(8.dp))
                                 Button(
                                     onClick = {
-                                        exportBackupLauncher.launch("rupeestory_backup_${System.currentTimeMillis()}.json")
+                                        exportBackupLauncher.launch("kutub_backup_${System.currentTimeMillis()}.json")
                                     },
                                     modifier = Modifier.testTag("weekly_backup_now_btn")
                                 ) {
@@ -503,6 +505,7 @@ fun SettingsScreen(navController: NavController, viewModel: FinanceViewModel) {
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                 ) {
                     Column {
+                        val isAiEnabled = "ai_assistant" in enabledModules
                         ListItem(
                             colors = ListItemDefaults.colors(
                                 containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.28f)
@@ -528,20 +531,56 @@ fun SettingsScreen(navController: NavController, viewModel: FinanceViewModel) {
                                 )
                             },
                             supportingContent = {
-                                Text("Smart Entry • Receipt Scan • Ask My Data • Monthly Insights • Notes & Task AI")
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text("Built-in Firebase Gemini AI (No API key needed) + Offline Smart Parser")
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Button(
+                                            onClick = {
+                                                viewModel.setModuleEnabled("ai_assistant", true)
+                                                navController.navigate("ai_assistant")
+                                            },
+                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                                            shape = RoundedCornerShape(10.dp),
+                                            modifier = Modifier
+                                                .height(34.dp)
+                                                .testTag("more_open_ai_btn")
+                                        ) {
+                                            Text("Open AI", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                        }
+
+                                        if (isAiEnabled) {
+                                            OutlinedButton(
+                                                onClick = {
+                                                    viewModel.setModuleEnabled("ai_assistant", false)
+                                                    coroutineScope.launch {
+                                                        snackbarHostState.showSnackbar("Closed AI tab from bottom bar.")
+                                                    }
+                                                },
+                                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                                                shape = RoundedCornerShape(10.dp),
+                                                modifier = Modifier
+                                                    .height(34.dp)
+                                                    .testTag("more_close_ai_btn")
+                                            ) {
+                                                Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(14.dp))
+                                                Spacer(Modifier.width(4.dp))
+                                                Text("Close AI Tab", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                            }
+                                        }
+                                    }
+                                }
                             },
                             trailingContent = {
-                                Button(
-                                    onClick = {
-                                        viewModel.setModuleEnabled("ai_assistant", true)
-                                        navController.navigate("ai_assistant")
+                                Switch(
+                                    checked = isAiEnabled,
+                                    onCheckedChange = { checked ->
+                                        viewModel.setModuleEnabled("ai_assistant", checked)
                                     },
-                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                                    shape = RoundedCornerShape(10.dp),
-                                    modifier = Modifier.height(34.dp)
-                                ) {
-                                    Text("Open AI", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-                                }
+                                    modifier = Modifier.testTag("top_ai_module_switch")
+                                )
                             }
                         )
                         HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
@@ -594,8 +633,8 @@ fun SettingsScreen(navController: NavController, viewModel: FinanceViewModel) {
                                 .clickable { navController.navigate("profile") }
                                 .testTag("more_item_profile_permissions"),
                             leadingContent = { Icon(Icons.Default.Person, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
-                            headlineContent = { Text("My Profile (કુતુબ)", fontWeight = FontWeight.SemiBold) },
-                            supportingContent = { Text("Edit your name and notification reminders") },
+                            headlineContent = { Text("My Profile ($userName)", fontWeight = FontWeight.SemiBold) },
+                            supportingContent = { Text("Edit your name, theme color & notification reminders") },
                             trailingContent = { Icon(Icons.Default.ChevronRight, contentDescription = null) }
                         )
                         HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
@@ -873,7 +912,7 @@ fun SettingsScreen(navController: NavController, viewModel: FinanceViewModel) {
                             colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
                             modifier = Modifier
                                 .clickable {
-                                    exportBackupLauncher.launch("rupeestory_backup_${System.currentTimeMillis()}.json")
+                                    exportBackupLauncher.launch("kutub_backup_${System.currentTimeMillis()}.json")
                                 }
                                 .testTag("export_json_backup_item"),
                             leadingContent = { Icon(Icons.Default.UploadFile, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
@@ -1201,6 +1240,17 @@ fun SettingsScreen(navController: NavController, viewModel: FinanceViewModel) {
                             com.example.ui.components.QuickThemeSwitcherBar(
                                 currentThemeMode = themeMode,
                                 onSelectThemeMode = { mode -> viewModel.setThemeMode(mode) }
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                "UI Accent Color Palette",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            com.example.ui.components.ThemeColorPaletteSelector(
+                                currentPaletteId = themeColorPalette,
+                                onSelectPalette = { paletteId -> viewModel.setThemeColorPalette(paletteId) }
                             )
                         }
                         HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))

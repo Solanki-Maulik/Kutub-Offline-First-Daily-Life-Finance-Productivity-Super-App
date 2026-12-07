@@ -42,7 +42,15 @@ fun UdhaarOverviewScreen(
     val overallToPay by viewModel.overallToPay.collectAsStateWithLifecycle()
     val overdueEntries by viewModel.overdueEntries.collectAsStateWithLifecycle()
     val accounts by viewModel.accounts.collectAsStateWithLifecycle()
+    val transactions by viewModel.transactions.collectAsStateWithLifecycle()
     val privacyMode by viewModel.privacyMode.collectAsStateWithLifecycle()
+
+    val friendRecordSummaries = remember(transactions, people) {
+        com.example.utils.AccountUtils.buildFriendRecordSummaries(transactions, people)
+    }
+    val friendSummaryByName = remember(friendRecordSummaries) {
+        friendRecordSummaries.associateBy { it.personName.trim().lowercase(java.util.Locale.US) }
+    }
 
     var searchQuery by remember { mutableStateOf("") }
     var selectedFilter by remember { mutableStateOf("All") } // All, To Receive, To Pay, Settled
@@ -336,6 +344,118 @@ fun UdhaarOverviewScreen(
                 }
             }
 
+            // Separate "By Friend" Records Summary Card (No Wallet Debit — Petrol, Expense & Income by Person)
+            if (friendRecordSummaries.isNotEmpty()) {
+                item {
+                    val totalFriendExpense = friendRecordSummaries.sumOf { it.friendPaidExpenseTotal }
+                    val totalFriendIncome = friendRecordSummaries.sumOf { it.friendIncomeTotal }
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("udhaar_by_friend_records_card"),
+                        shape = RoundedCornerShape(22.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
+                        ),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f))
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        "By Friend Records (Separate Calculation)",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.ExtraBold
+                                    )
+                                    Text(
+                                        "Petrol, expenses & income logged as 'By Friend' — ₹0 debited from your Cash/Bank wallet",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                                    )
+                                }
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = MaterialTheme.colorScheme.primaryContainer
+                                ) {
+                                    Text(
+                                        "Paid by Friends: ${formatMoney(totalFriendExpense)}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                    )
+                                }
+                            }
+
+                            if (totalFriendIncome > 0.0) {
+                                Text(
+                                    "Friend Income Records: ${formatMoney(totalFriendIncome)}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+
+                            friendRecordSummaries.forEach { fSum ->
+                                Surface(
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = MaterialTheme.colorScheme.surface,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable(enabled = fSum.personId != null) {
+                                            fSum.personId?.let { navController.navigate("person/$it") }
+                                        }
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                "${fSum.personName} (${fSum.transactions.size} record${if (fSum.transactions.size > 1) "s" else ""})",
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                            val latestTx = fSum.transactions.firstOrNull()
+                                            if (latestTx != null) {
+                                                Text(
+                                                    "Latest: ${latestTx.category}${if (latestTx.note.isNotBlank()) " • ${latestTx.note}" else ""} (${formatMoney(latestTx.amount)})",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                        }
+                                        Column(horizontalAlignment = Alignment.End) {
+                                            Text(
+                                                formatMoney(fSum.friendPaidExpenseTotal),
+                                                style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = MaterialTheme.colorScheme.primary
+                                            )
+                                            Text(
+                                                "Friend Paid (No Wallet)",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             // Overdue Highlight Banner (if any entries are overdue)
             if (overdueEntries.isNotEmpty()) {
                 item {
@@ -551,10 +671,16 @@ fun UdhaarOverviewScreen(
                                         Text(person.note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
 
+                                    val personFriendSummary = friendSummaryByName[person.name.trim().lowercase(java.util.Locale.US)]
                                     Text(
-                                        "${summary.activeEntriesCount} active entry" + if (summary.activeEntriesCount != 1) "s" else "",
+                                        buildString {
+                                            append("${summary.activeEntriesCount} active entry" + if (summary.activeEntriesCount != 1) "s" else "")
+                                            if (personFriendSummary != null) {
+                                                append(" • By Friend: ${formatMoney(personFriendSummary.friendPaidExpenseTotal)} (${personFriendSummary.transactions.size})")
+                                            }
+                                        },
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f)
                                     )
                                 }
                             }

@@ -145,6 +145,21 @@ fun AiAssistantScreen(
                     }
                 },
                 actions = {
+                    OutlinedButton(
+                        onClick = {
+                            viewModel.setModuleEnabled("ai_assistant", false)
+                            navController.popBackStack()
+                        },
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier
+                            .height(34.dp)
+                            .testTag("ai_close_module_top_btn")
+                    ) {
+                        Icon(Icons.Default.Close, contentDescription = "Close AI Tab", modifier = Modifier.size(14.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Close AI", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                    }
                     IconButton(
                         onClick = { showPrivacyPayloadDialog = true },
                         modifier = Modifier.testTag("ai_privacy_payload_btn")

@@ -32,7 +32,7 @@ data class BackupData(
     val userSettings: Map<String, String> = emptyMap(),
     val schemaVersion: Int = 2,
     val exportedAt: Long = System.currentTimeMillis(),
-    val appName: String = "RupeeStory"
+    val appName: String = "Kutub"
 )
 
 data class BackupPreviewSummary(

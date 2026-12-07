@@ -914,6 +914,7 @@ fun MoneyHubScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                .consumeWindowInsets(innerPadding)
         ) {
             // Sub-navigation strip for all Money sub-modules
             Surface(
@@ -925,7 +926,7 @@ fun MoneyHubScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState())
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                        .padding(horizontal = 16.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     MoneySubPill("Accounts", Icons.Default.AccountBalance) { navController.navigate("accounts") }
@@ -951,9 +952,13 @@ fun MoneyHubScreen(
                 }
             }
 
-            // Full Transaction History inline
+            // Full Transaction History inline without duplicate status-bar margin
             Box(modifier = Modifier.weight(1f)) {
-                HistoryScreen(viewModel = viewModel, navController = navController)
+                HistoryScreen(
+                    viewModel = viewModel,
+                    navController = navController,
+                    isEmbeddedInMoneyHub = true
+                )
             }
         }
     }

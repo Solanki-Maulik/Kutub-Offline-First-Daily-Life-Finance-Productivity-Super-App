@@ -353,10 +353,11 @@ private fun TodayView(
         // 1. Streak and Daily Completion Stats Hero Banner (Theme-Aware Emerald Gradient)
         item {
             val isDark = MaterialTheme.colorScheme.background.luminance() < 0.3f
+            val activePalette = com.example.ui.theme.LocalThemePalette.current
             val heroStops = if (isDark) {
-                listOf(HeroDarkEmeraldStart, HeroDarkEmeraldMid, HeroDarkEmeraldEnd)
+                activePalette.heroDarkStops
             } else {
-                listOf(HeroEmeraldStart, HeroEmeraldMid, HeroEmeraldEnd)
+                activePalette.heroLightStops
             }
             Surface(
                 modifier = Modifier
