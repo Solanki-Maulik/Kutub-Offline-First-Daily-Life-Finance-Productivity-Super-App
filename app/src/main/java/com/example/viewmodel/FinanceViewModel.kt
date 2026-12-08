@@ -933,23 +933,36 @@ class FinanceViewModel(private val repository: TransactionRepository, private va
         subcategory: String = "",
         paymentMethod: String = "UPI",
         tags: String = "",
-        photoUri: String? = null
+        photoUri: String? = null,
+        keepCurrentWalletBalanceUnchanged: Boolean = false
     ) {
         viewModelScope.launch {
-            repository.insert(
-                Transaction(
-                    amount = amount,
-                    isIncome = isIncome,
-                    category = category,
-                    subcategory = subcategory,
-                    account = account,
-                    paymentMethod = paymentMethod,
-                    note = note,
-                    tags = tags,
-                    photoUri = photoUri,
-                    timestamp = timestamp
-                )
+            val tx = Transaction(
+                amount = amount,
+                isIncome = isIncome,
+                category = category,
+                subcategory = subcategory,
+                account = account,
+                paymentMethod = paymentMethod,
+                note = note,
+                tags = tags,
+                photoUri = photoUri,
+                timestamp = timestamp
             )
+            if (keepCurrentWalletBalanceUnchanged && !com.example.utils.AccountUtils.isFriendNonWalletTransaction(tx)) {
+                val targetAcc = accounts.value.firstOrNull {
+                    it.name.trim().equals(account.trim(), ignoreCase = true)
+                }
+                if (targetAcc != null) {
+                    val balanceOffset = if (isIncome) -amount else amount
+                    repository.insertAccount(
+                        targetAcc.copy(
+                            balance = com.example.utils.FormatUtils.round2(targetAcc.balance + balanceOffset)
+                        )
+                    )
+                }
+            }
+            repository.insert(tx)
         }
     }
 

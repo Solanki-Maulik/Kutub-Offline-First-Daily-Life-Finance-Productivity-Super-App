@@ -182,68 +182,120 @@ fun AddUdhaarEntryDialog(
                     )
                 }
 
-                // Person selector (if not preselected)
+                // Person selector (if not preselected) — ALWAYS includes "+ Add New Person" button!
                 if (preselectedPerson == null) {
-                    if (people.isEmpty()) {
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.5f),
-                            modifier = Modifier.fillMaxWidth()
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(12.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text("No person added yet", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onErrorContainer)
-                                if (onQuickAddPerson != null) {
-                                    TextButton(onClick = onQuickAddPerson) {
-                                        Text("+ Add Person", fontWeight = FontWeight.Bold)
-                                    }
+                            Text(
+                                "Select Person *",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            if (onQuickAddPerson != null) {
+                                FilledTonalButton(
+                                    onClick = onQuickAddPerson,
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                    shape = RoundedCornerShape(10.dp),
+                                    modifier = Modifier
+                                        .height(32.dp)
+                                        .testTag("entry_dialog_add_new_person_btn")
+                                ) {
+                                    Icon(Icons.Default.PersonAdd, contentDescription = null, modifier = Modifier.size(15.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("+ Add New Person", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                                 }
                             }
                         }
-                    } else {
-                        val currentPerson = people.firstOrNull { it.id == selectedPersonId } ?: people.first()
-                        ExposedDropdownMenuBox(
-                            expanded = personDropdownExpanded,
-                            onExpandedChange = { personDropdownExpanded = it }
-                        ) {
-                            OutlinedTextField(
-                                value = currentPerson.name + if (currentPerson.phone.isNotBlank()) " (${currentPerson.phone})" else "",
-                                onValueChange = {},
-                                readOnly = true,
-                                label = { Text("Person *") },
-                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = personDropdownExpanded) },
-                                leadingIcon = { Icon(Icons.Default.Person, contentDescription = null) },
-                                isError = personError,
-                                modifier = Modifier
-                                    .menuAnchor()
-                                    .fillMaxWidth()
-                                    .testTag("entry_person_dropdown")
-                            )
-                            ExposedDropdownMenu(
-                                expanded = personDropdownExpanded,
-                                onDismissRequest = { personDropdownExpanded = false }
+
+                        if (people.isEmpty()) {
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.5f),
+                                modifier = Modifier.fillMaxWidth()
                             ) {
-                                people.forEach { p ->
-                                    DropdownMenuItem(
-                                        text = {
-                                            Column {
-                                                Text(p.name, fontWeight = FontWeight.SemiBold)
-                                                if (p.phone.isNotBlank()) {
-                                                    Text(p.phone, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                                }
-                                            }
-                                        },
-                                        onClick = {
-                                            selectedPersonId = p.id
-                                            personError = false
-                                            personDropdownExpanded = false
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(12.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text("No person added yet", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onErrorContainer)
+                                    if (onQuickAddPerson != null) {
+                                        TextButton(onClick = onQuickAddPerson) {
+                                            Text("+ Add First Person", fontWeight = FontWeight.Bold)
                                         }
-                                    )
+                                    }
+                                }
+                            }
+                        } else {
+                            val currentPerson = people.firstOrNull { it.id == selectedPersonId } ?: people.first()
+                            ExposedDropdownMenuBox(
+                                expanded = personDropdownExpanded,
+                                onExpandedChange = { personDropdownExpanded = it }
+                            ) {
+                                OutlinedTextField(
+                                    value = currentPerson.name + if (currentPerson.phone.isNotBlank()) " (${currentPerson.phone})" else "",
+                                    onValueChange = {},
+                                    readOnly = true,
+                                    label = { Text("Person * (${people.size} saved)") },
+                                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = personDropdownExpanded) },
+                                    leadingIcon = { Icon(Icons.Default.Person, contentDescription = null) },
+                                    isError = personError,
+                                    modifier = Modifier
+                                        .menuAnchor()
+                                        .fillMaxWidth()
+                                        .testTag("entry_person_dropdown")
+                                )
+                                ExposedDropdownMenu(
+                                    expanded = personDropdownExpanded,
+                                    onDismissRequest = { personDropdownExpanded = false }
+                                ) {
+                                    if (onQuickAddPerson != null) {
+                                        DropdownMenuItem(
+                                            leadingIcon = {
+                                                Icon(
+                                                    Icons.Default.PersonAdd,
+                                                    contentDescription = null,
+                                                    tint = MaterialTheme.colorScheme.primary
+                                                )
+                                            },
+                                            text = {
+                                                Text(
+                                                    "+ Add New Person",
+                                                    fontWeight = FontWeight.ExtraBold,
+                                                    color = MaterialTheme.colorScheme.primary
+                                                )
+                                            },
+                                            onClick = {
+                                                personDropdownExpanded = false
+                                                onQuickAddPerson()
+                                            }
+                                        )
+                                        HorizontalDivider()
+                                    }
+                                    people.forEach { p ->
+                                        DropdownMenuItem(
+                                            text = {
+                                                Column {
+                                                    Text(p.name, fontWeight = FontWeight.SemiBold)
+                                                    if (p.phone.isNotBlank()) {
+                                                        Text(p.phone, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                    }
+                                                }
+                                            },
+                                            onClick = {
+                                                selectedPersonId = p.id
+                                                personError = false
+                                                personDropdownExpanded = false
+                                            }
+                                        )
+                                    }
                                 }
                             }
                         }

@@ -281,5 +281,40 @@ class ExampleRobolectricTest {
         assertEquals(com.example.ui.theme.AppThemePalette.ROYAL, com.example.ui.theme.AppThemePalette.fromId("ROYAL"))
         assertEquals(com.example.ui.theme.AppThemePalette.CRIMSON, com.example.ui.theme.AppThemePalette.fromId("CRIMSON"))
         assertEquals(com.example.ui.theme.AppThemePalette.AMBER, com.example.ui.theme.AppThemePalette.fromId("AMBER"))
+
+        // Verify Personalized WhatsApp Udhaar Message includes Person Name, Amount, Due Date, Overdue Status & Notes
+        val udhaarPerson = com.example.data.Person(id = 11L, name = "Vikas Patel", phone = "9876543210")
+        val twoDaysAgo = now - 2L * 86_400_000L
+        val overdueEntry = com.example.data.UdhaarEntry(
+            id = 501L,
+            personId = 11L,
+            type = "GAVE",
+            amount = 2500.0,
+            remainingAmount = 2000.0,
+            note = "Shop inventory advance",
+            date = now - 10L * 86_400_000L,
+            dueDate = twoDaysAgo,
+            isSettled = false
+        )
+        val singleMsg = com.example.utils.UdhaarShareUtils.buildSingleEntryWhatsAppText(
+            person = udhaarPerson,
+            entry = overdueEntry,
+            senderName = "Maulik"
+        )
+        assertTrue(singleMsg.contains("Vikas Patel"))
+        assertTrue(singleMsg.contains("Shop inventory advance"))
+        assertTrue(singleMsg.contains("OVERDUE"))
+        assertTrue(singleMsg.contains("Maulik"))
+
+        val ledgerSummaryMsg = com.example.utils.UdhaarShareUtils.buildLedgerSummaryText(
+            person = udhaarPerson,
+            entries = listOf(overdueEntry),
+            repayments = emptyList(),
+            senderName = "Maulik"
+        )
+        assertTrue(ledgerSummaryMsg.contains("Vikas Patel"))
+        assertTrue(ledgerSummaryMsg.contains("Shop inventory advance"))
+        assertTrue(ledgerSummaryMsg.contains("Due Date:"))
+        assertEquals("919876543210", com.example.utils.UdhaarShareUtils.normalizeWhatsAppPhone("9876543210"))
     }
 }

@@ -26,7 +26,12 @@ import com.example.utils.CategoryUtils
 import com.example.utils.FormatUtils
 import com.example.viewmodel.FinanceViewModel
 
+import android.app.DatePickerDialog
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.platform.LocalContext
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -40,6 +45,7 @@ fun QuickAddBottomSheet(
     val categories by viewModel.categories.collectAsStateWithLifecycle()
     val people by viewModel.people.collectAsStateWithLifecycle()
 
+    val context = LocalContext.current
     var amount by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf(if (initialIsIncome) "Salary" else "Chai/Snacks") }
     var selectedAccount by remember { mutableStateOf(accounts.firstOrNull()?.name ?: "Cash in Hand") }
@@ -47,7 +53,37 @@ fun QuickAddBottomSheet(
     var selectedFriendName by remember { mutableStateOf(people.firstOrNull()?.name ?: "") }
     var isIncome by remember { mutableStateOf(initialIsIncome) }
     var note by remember { mutableStateOf("") }
+    var selectedTimestamp by remember { mutableStateOf(System.currentTimeMillis()) }
+    var keepCurrentWalletBalanceUnchanged by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+
+    val todayStartMillis = remember {
+        Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+    }
+    val isPastDate = selectedTimestamp < todayStartMillis
+
+    fun pickQuickDate() {
+        val cal = Calendar.getInstance().apply { timeInMillis = selectedTimestamp }
+        DatePickerDialog(
+            context,
+            { _, year, month, dayOfMonth ->
+                val newCal = Calendar.getInstance().apply {
+                    set(Calendar.YEAR, year)
+                    set(Calendar.MONTH, month)
+                    set(Calendar.DAY_OF_MONTH, dayOfMonth)
+                }
+                selectedTimestamp = newCal.timeInMillis
+            },
+            cal.get(Calendar.YEAR),
+            cal.get(Calendar.MONTH),
+            cal.get(Calendar.DAY_OF_MONTH)
+        ).show()
+    }
 
     LaunchedEffect(accounts) {
         if (accounts.isNotEmpty() && accounts.none { it.name == selectedAccount }) {
@@ -88,10 +124,16 @@ fun QuickAddBottomSheet(
                 category = selectedCategory,
                 account = finalAccount,
                 note = note,
-                timestamp = System.currentTimeMillis(),
-                paymentMethod = paymentMethod
+                timestamp = selectedTimestamp,
+                paymentMethod = paymentMethod,
+                tags = if (keepCurrentWalletBalanceUnchanged && !isByFriendMode) "past-history-only" else "",
+                keepCurrentWalletBalanceUnchanged = keepCurrentWalletBalanceUnchanged && !isByFriendMode
             )
-            val suffix = if (isByFriendMode) " • By Friend ($cleanFriend, No Wallet Debit)" else ""
+            val suffix = when {
+                isByFriendMode -> " • By Friend ($cleanFriend, No Wallet Debit)"
+                keepCurrentWalletBalanceUnchanged -> " • Past History Only (Wallet Unchanged)"
+                else -> ""
+            }
             onSuccess("Added ${if (isIncome) "+" else "-"}${FormatUtils.formatInr(parsed)} ($selectedCategory)$suffix")
             onDismiss()
         }
@@ -351,6 +393,75 @@ fun QuickAddBottomSheet(
                             shape = RoundedCornerShape(12.dp)
                         )
                     }
+                }
+            }
+
+            // Date & Past-Date Balance Mode
+            val dateText = remember(selectedTimestamp) {
+                SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(selectedTimestamp)
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                FilterChip(
+                    selected = !isPastDate,
+                    onClick = {
+                        selectedTimestamp = System.currentTimeMillis()
+                        keepCurrentWalletBalanceUnchanged = false
+                    },
+                    label = { Text("Today") },
+                    shape = RoundedCornerShape(12.dp)
+                )
+                FilterChip(
+                    selected = isPastDate,
+                    onClick = {
+                        val yCal = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, -1) }
+                        selectedTimestamp = yCal.timeInMillis
+                    },
+                    label = { Text(if (isPastDate) "Past ($dateText)" else "Yesterday") },
+                    shape = RoundedCornerShape(12.dp)
+                )
+                AssistChip(
+                    onClick = { pickQuickDate() },
+                    leadingIcon = { Icon(Icons.Default.CalendarToday, contentDescription = null, modifier = Modifier.size(15.dp)) },
+                    label = { Text("Pick Date") },
+                    shape = RoundedCornerShape(12.dp)
+                )
+            }
+
+            if (isPastDate && !isByFriendMode) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    FilterChip(
+                        selected = !keepCurrentWalletBalanceUnchanged,
+                        onClick = { keepCurrentWalletBalanceUnchanged = false },
+                        label = {
+                            Text(
+                                if (isIncome) "Add to Current Balance" else "Deduct Current Balance",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                    FilterChip(
+                        selected = keepCurrentWalletBalanceUnchanged,
+                        onClick = { keepCurrentWalletBalanceUnchanged = true },
+                        label = {
+                            Text(
+                                "History Only (Keep Balance)",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
                 }
             }
 

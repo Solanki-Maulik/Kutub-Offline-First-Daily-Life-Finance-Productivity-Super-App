@@ -73,6 +73,7 @@ fun AddExpenseScreen(
     var tags by remember { mutableStateOf("") }
     var photoUri by remember { mutableStateOf<String?>(null) }
     var selectedTimestamp by remember { mutableStateOf(System.currentTimeMillis()) }
+    var keepCurrentWalletBalanceUnchanged by remember { mutableStateOf(false) }
 
     // Dialog & UI states
     var showCategoryManager by remember { mutableStateOf(false) }
@@ -155,6 +156,16 @@ fun AddExpenseScreen(
     fun formattedDateTime(): String {
         val sdf = SimpleDateFormat("dd/MM/yyyy • hh:mm a", Locale.getDefault())
         return sdf.format(selectedTimestamp)
+    }
+
+    fun isPastDateSelected(ts: Long): Boolean {
+        val todayStart = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        return ts < todayStart
     }
 
     fun showDateTimePicker() {
@@ -240,6 +251,11 @@ fun AddExpenseScreen(
                     timestamp = selectedTimestamp
                 )
             } else {
+                val finalTags = if (keepCurrentWalletBalanceUnchanged && !tags.contains("past-history-only")) {
+                    if (tags.isBlank()) "past-history-only" else "${tags.trim()}, past-history-only"
+                } else {
+                    tags.trim()
+                }
                 viewModel.addTransaction(
                     amount = pendingSaveAmount,
                     isIncome = isIncome,
@@ -248,9 +264,10 @@ fun AddExpenseScreen(
                     account = finalAcc,
                     paymentMethod = finalMethod,
                     note = note.trim(),
-                    tags = tags.trim(),
+                    tags = finalTags,
                     photoUri = photoUri,
-                    timestamp = selectedTimestamp
+                    timestamp = selectedTimestamp,
+                    keepCurrentWalletBalanceUnchanged = keepCurrentWalletBalanceUnchanged
                 )
             }
         }
@@ -306,8 +323,10 @@ fun AddExpenseScreen(
 
         pendingSaveAmount = parsedAmount
 
-        val shouldCheckWalletNegative = (transactionType == TransactionType.EXPENSE && !isByFriendMode) ||
-            transactionType == TransactionType.TRANSFER
+        val shouldCheckWalletNegative = !keepCurrentWalletBalanceUnchanged && (
+            (transactionType == TransactionType.EXPENSE && !isByFriendMode) ||
+                transactionType == TransactionType.TRANSFER
+            )
         if (shouldCheckWalletNegative) {
             val srcAcc = accounts.firstOrNull { it.name.equals(selectedAccount, ignoreCase = true) }
             val currentBal = if (srcAcc != null) {
@@ -852,6 +871,121 @@ fun AddExpenseScreen(
                             color = MaterialTheme.colorScheme.primary,
                             fontWeight = FontWeight.Bold
                         )
+                    }
+                }
+
+                // Quick Date Presets & Past-Date Wallet Balance Option
+                val isPastSelected = isPastDateSelected(selectedTimestamp)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    FilterChip(
+                        selected = !isPastSelected,
+                        onClick = {
+                            selectedTimestamp = System.currentTimeMillis()
+                            keepCurrentWalletBalanceUnchanged = false
+                        },
+                        label = { Text("Today", fontWeight = FontWeight.SemiBold) },
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.testTag("date_preset_today")
+                    )
+                    FilterChip(
+                        selected = isPastSelected,
+                        onClick = {
+                            val yCal = Calendar.getInstance().apply {
+                                add(Calendar.DAY_OF_YEAR, -1)
+                            }
+                            selectedTimestamp = yCal.timeInMillis
+                        },
+                        label = { Text("Yesterday", fontWeight = FontWeight.SemiBold) },
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.testTag("date_preset_yesterday")
+                    )
+                    AssistChip(
+                        onClick = { showDateTimePicker() },
+                        leadingIcon = {
+                            Icon(Icons.Default.EditCalendar, contentDescription = null, modifier = Modifier.size(16.dp))
+                        },
+                        label = { Text("Pick Any Date") },
+                        shape = RoundedCornerShape(12.dp)
+                    )
+                }
+
+                if (transactionId == -1 && transactionType != TransactionType.TRANSFER && !isByFriendMode && (isPastSelected || keepCurrentWalletBalanceUnchanged)) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f),
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("past_date_balance_option_card")
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    Icons.Default.History,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Text(
+                                    "Past-Date Wallet Balance Option",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                                )
+                            }
+                            Text(
+                                if (!keepCurrentWalletBalanceUnchanged) {
+                                    "Deduct/Update Current Balance: Use when you forgot to log an older ${if (transactionType == TransactionType.INCOME) "income" else "purchase"} and want today's wallet balance updated."
+                                } else {
+                                    "History & Reports Only (Keep Current Balance Same): Records this past entry in History & Monthly Charts without changing today's current wallet balance."
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.9f)
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                FilterChip(
+                                    selected = !keepCurrentWalletBalanceUnchanged,
+                                    onClick = { keepCurrentWalletBalanceUnchanged = false },
+                                    label = {
+                                        Text(
+                                            if (transactionType == TransactionType.INCOME) "Add to Current Balance" else "Deduct Current Balance",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("past_date_deduct_chip")
+                                )
+                                FilterChip(
+                                    selected = keepCurrentWalletBalanceUnchanged,
+                                    onClick = { keepCurrentWalletBalanceUnchanged = true },
+                                    label = {
+                                        Text(
+                                            "History Only (Keep Balance)",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("past_date_history_only_chip")
+                                )
+                            }
+                        }
                     }
                 }
 

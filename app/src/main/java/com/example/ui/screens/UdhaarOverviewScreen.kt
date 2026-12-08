@@ -44,6 +44,7 @@ fun UdhaarOverviewScreen(
     val accounts by viewModel.accounts.collectAsStateWithLifecycle()
     val transactions by viewModel.transactions.collectAsStateWithLifecycle()
     val privacyMode by viewModel.privacyMode.collectAsStateWithLifecycle()
+    val currentUserName by viewModel.userName.collectAsStateWithLifecycle()
 
     val friendRecordSummaries = remember(transactions, people) {
         com.example.utils.AccountUtils.buildFriendRecordSummaries(transactions, people)
@@ -309,10 +310,10 @@ fun UdhaarOverviewScreen(
 
                         Spacer(Modifier.height(14.dp))
 
-                        // Quick action buttons: + Give / - Take
+                        // Quick action buttons: + Give / - Borrow / + Add Person
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             OutlinedButton(
                                 onClick = {
@@ -320,11 +321,12 @@ fun UdhaarOverviewScreen(
                                     if (people.isEmpty()) showAddPersonDialog = true else showAddEntryDialog = true
                                 },
                                 modifier = Modifier.weight(1f),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                                 shape = RoundedCornerShape(12.dp)
                             ) {
-                                Icon(Icons.Default.ArrowOutward, contentDescription = null, modifier = Modifier.size(16.dp), tint = Color(0xFF2E7D32))
-                                Spacer(Modifier.width(6.dp))
-                                Text("+ Give Money", style = MaterialTheme.typography.labelMedium)
+                                Icon(Icons.Default.ArrowOutward, contentDescription = null, modifier = Modifier.size(15.dp), tint = Color(0xFF2E7D32))
+                                Spacer(Modifier.width(4.dp))
+                                Text("+ Give", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                             }
 
                             OutlinedButton(
@@ -333,11 +335,25 @@ fun UdhaarOverviewScreen(
                                     if (people.isEmpty()) showAddPersonDialog = true else showAddEntryDialog = true
                                 },
                                 modifier = Modifier.weight(1f),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                                 shape = RoundedCornerShape(12.dp)
                             ) {
-                                Icon(Icons.Default.ArrowDownward, contentDescription = null, modifier = Modifier.size(16.dp), tint = Color(0xFFC62828))
-                                Spacer(Modifier.width(6.dp))
-                                Text("- Borrow Money", style = MaterialTheme.typography.labelMedium)
+                                Icon(Icons.Default.ArrowDownward, contentDescription = null, modifier = Modifier.size(15.dp), tint = Color(0xFFC62828))
+                                Spacer(Modifier.width(4.dp))
+                                Text("- Borrow", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                            }
+
+                            Button(
+                                onClick = { showAddPersonDialog = true },
+                                modifier = Modifier
+                                    .weight(1.1f)
+                                    .testTag("udhaar_summary_add_person_btn"),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Icon(Icons.Default.PersonAdd, contentDescription = null, modifier = Modifier.size(15.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("+ Add Person", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -559,6 +575,29 @@ fun UdhaarOverviewScreen(
                             )
                         }
                     }
+
+                    // People Section Header with persistent "+ Add New Person" button
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            "People & Friends (${people.size})",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        FilledTonalButton(
+                            onClick = { showAddPersonDialog = true },
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.testTag("udhaar_list_header_add_person_btn")
+                        ) {
+                            Icon(Icons.Default.PersonAdd, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("+ Add New Person", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                        }
+                    }
                 }
             }
 
@@ -685,32 +724,61 @@ fun UdhaarOverviewScreen(
                                 }
                             }
 
-                            // Net Amount Badge
-                            Column(horizontalAlignment = Alignment.End) {
-                                val net = summary.netBalance
-                                val statusText = when {
-                                    net > 0 -> "They owe"
-                                    net < 0 -> "You owe"
-                                    else -> "Settled"
-                                }
-                                val statusColor = when {
-                                    net > 0 -> Color(0xFF2E7D32)
-                                    net < 0 -> Color(0xFFC62828)
-                                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                            // Net Amount Badge + 1-Tap WhatsApp Button
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Column(horizontalAlignment = Alignment.End) {
+                                    val net = summary.netBalance
+                                    val statusText = when {
+                                        net > 0 -> "They owe"
+                                        net < 0 -> "You owe"
+                                        else -> "Settled"
+                                    }
+                                    val statusColor = when {
+                                        net > 0 -> Color(0xFF2E7D32)
+                                        net < 0 -> Color(0xFFC62828)
+                                        else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                    }
+
+                                    Text(
+                                        statusText,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = statusColor
+                                    )
+                                    Text(
+                                        formatMoney(kotlin.math.abs(net)),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = statusColor
+                                    )
                                 }
 
-                                Text(
-                                    statusText,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = statusColor
-                                )
-                                Text(
-                                    formatMoney(kotlin.math.abs(net)),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = statusColor
-                                )
+                                IconButton(
+                                    onClick = {
+                                        val personEntries = viewModel.udhaarEntries.value.filter { it.personId == person.id }
+                                        val personRepayments = viewModel.udhaarRepayments.value.filter { it.personId == person.id }
+                                        com.example.utils.UdhaarShareUtils.shareSummary(
+                                            context = navController.context,
+                                            person = person,
+                                            entries = personEntries,
+                                            repayments = personRepayments,
+                                            senderName = currentUserName
+                                        )
+                                    },
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .testTag("person_whatsapp_btn_${person.id}")
+                                ) {
+                                    Icon(
+                                        Icons.Default.Send,
+                                        contentDescription = "Send WhatsApp Udhaar Summary to ${person.name}",
+                                        tint = Color(0xFF2E7D32),
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
                             }
                         }
                     }

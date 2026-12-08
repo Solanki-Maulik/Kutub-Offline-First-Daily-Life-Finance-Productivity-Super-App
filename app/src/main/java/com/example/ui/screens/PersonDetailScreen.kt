@@ -49,6 +49,7 @@ fun PersonDetailScreen(
     val accounts by viewModel.accounts.collectAsStateWithLifecycle()
     val transactions by viewModel.transactions.collectAsStateWithLifecycle()
     val privacyMode by viewModel.privacyMode.collectAsStateWithLifecycle()
+    val currentUserName by viewModel.userName.collectAsStateWithLifecycle()
 
     val person = people.firstOrNull { it.id == personId }
     val entries = allEntries.filter { it.personId == personId }.sortedByDescending { it.date }
@@ -241,7 +242,7 @@ fun PersonDetailScreen(
                 actions = {
                     IconButton(
                         onClick = {
-                            UdhaarShareUtils.shareSummary(context, person, entries, repayments)
+                            UdhaarShareUtils.shareSummary(context, person, entries, repayments, senderName = currentUserName)
                         },
                         modifier = Modifier.testTag("person_share_button")
                     ) {
@@ -371,11 +372,11 @@ fun PersonDetailScreen(
 
                             FilledTonalButton(
                                 onClick = {
-                                    UdhaarShareUtils.shareSummary(context, person, entries, repayments)
+                                    UdhaarShareUtils.shareSummary(context, person, entries, repayments, senderName = currentUserName)
                                 },
                                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
                             ) {
-                                Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Icon(Icons.Default.Send, contentDescription = null, modifier = Modifier.size(18.dp), tint = Color(0xFF2E7D32))
                                 Spacer(Modifier.width(6.dp))
                                 Text("WhatsApp")
                             }
@@ -788,16 +789,50 @@ fun PersonDetailScreen(
                                     }
                                 }
 
-                                // Record Repayment button if not settled
-                                if (!entry.isSettled) {
-                                    FilledTonalButton(
-                                        onClick = { entryForRepayment = entry },
-                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                                        modifier = Modifier.testTag("record_repayment_button_${entry.id}")
+                                // WhatsApp Entry Reminder + Record Repayment buttons
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            UdhaarShareUtils.shareSingleEntryReminder(
+                                                context = context,
+                                                person = person,
+                                                entry = entry,
+                                                repaymentsForEntry = entryRepayments,
+                                                senderName = currentUserName
+                                            )
+                                        },
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                        shape = RoundedCornerShape(10.dp),
+                                        modifier = Modifier.testTag("whatsapp_entry_button_${entry.id}")
                                     ) {
-                                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Icon(
+                                            Icons.Default.Send,
+                                            contentDescription = "Send WhatsApp Reminder for this entry",
+                                            modifier = Modifier.size(14.dp),
+                                            tint = Color(0xFF2E7D32)
+                                        )
                                         Spacer(Modifier.width(4.dp))
-                                        Text("Repayment", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                                        Text(
+                                            "WhatsApp",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color(0xFF2E7D32)
+                                        )
+                                    }
+
+                                    if (!entry.isSettled) {
+                                        FilledTonalButton(
+                                            onClick = { entryForRepayment = entry },
+                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                            modifier = Modifier.testTag("record_repayment_button_${entry.id}")
+                                        ) {
+                                            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                                            Spacer(Modifier.width(4.dp))
+                                            Text("Repayment", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                                        }
                                     }
                                 }
                             }
